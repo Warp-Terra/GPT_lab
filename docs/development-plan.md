@@ -1294,7 +1294,7 @@ uv run python experiments/01_mini_gpt/01_inspect_data.py
 
 | 模块 | 状态 | 开始日期 | 完成日期 | 提交 | 关键结果 | 备注 |
 |---|---|---|---|---|---|---|
-| M0 环境与骨架 | 未开始 | | | | | |
+| M0 环境与骨架 | 待验证 | 2026-11-30 | — | bf18393 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK | 等用户阅读 `device.py` / `seed.py` / `00_env_check.py` / `docs/00_environment.md` 后确认 |
 | M1 数据与 Tokenizer | 未开始 | | | | | |
 | M2 Bigram 基线 | 未开始 | | | | | |
 | M3 单头自注意力 | 未开始 | | | | | |
@@ -1302,7 +1302,7 @@ uv run python experiments/01_mini_gpt/01_inspect_data.py
 | M5 Mini-GPT 训练 | 未开始 | | | | | |
 | M6 评估与复盘 | 未开始 | | | | | |
 
-**当前下一步：** 执行 Task 0（M0）：环境、骨架与 CUDA 验证。计划文件已写入仓库，无需再次复制。M0 通过后，先让用户阅读 `00_env_check.py` 和 `docs/00_environment.md`，再进入 M1。
+**当前下一步：** M0 实现与验证已完成，状态为“待验证”。请用户按顺序阅读 `src/gpt_lab/utils/device.py`、`src/gpt_lab/utils/seed.py`、`tests/test_utils.py`、`experiments/01_mini_gpt/00_env_check.py` 和 `docs/00_environment.md`，确认理解后再进入 M1。
 
 ---
 
