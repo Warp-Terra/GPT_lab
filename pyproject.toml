@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gpt-lab"
+version = "0.1.0"
+description = "Learning-first GPT lab: build GPT from scratch"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "tqdm>=4.66"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gpt_lab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
