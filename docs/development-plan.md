@@ -1314,13 +1314,13 @@ git commit -m "docs: complete phase 1 evaluation and review"
 |---|---|---|---|---|---|---|
 | M0 环境与骨架 | 已完成 | 2026-11-30 | 2026-12-01 | bf18393, a1a383b, 5123319 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；根目录包 + 根目录入口，不安装本地包 | 用户已阅读并确认 |
 | M1 数据与 Tokenizer | 已完成 | 2026-12-01 | 2026-12-01 | 971c08f | Tiny Shakespeare 1,115,394 字符；vocab 65；train 1,003,854；val 111,540；22 tests passed；`inspect_data.py` OK | 用户已确认；后续补充了 encode/decode、词表内容、train/val 区别、自监督 next-token 的文档说明 |
-| M2 Bigram 基线 | 未开始 | | | | | |
+| M2 Bigram 基线 | 进行中 | 2026-12-01 | — | 089fcfa | 代码与单元测试完成（35 tests passed）；Bigram 4,225 参数；正式训练未运行 | 等待用户确认后运行 `train_bigram.py`，再补 `RESULTS.md` 和训练后文档 |
 | M3 单头自注意力 | 未开始 | | | | | |
 | M4 Transformer Block | 未开始 | | | | | |
 | M5 Mini-GPT 训练 | 未开始 | | | | | |
 | M6 评估与复盘 | 未开始 | | | | | |
 
-**当前下一步：** M1 已完成并经用户确认。M2（Bigram 基线）介绍已给出，等待用户确认后开始实现。
+**当前下一步：** M2 代码与单元测试已完成（35 tests passed），**尚未运行正式训练**。请用户先审阅 Bigram 模型、Trainer、生成辅助和入口脚本；确认后运行 `train_bigram.py`，再补 `RESULTS.md`。
 
 ---
 
@@ -1347,6 +1347,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | 2026-11-30 | 固定 Tiny Shakespeare SHA256 与数据统计 | 保证数据可复现 | M1 下载脚本使用固定校验值 |
 | 2026-11-30 | 计划文件写入仓库 `docs/development-plan.md` | 用户切换到执行模式，要求先落盘计划 | 后续以仓库版本为准；Task 0 不再复制 |
 | 2026-12-01 | 工程结构简化为根目录包 + 根目录入口 | 用户觉得架构复杂，不希望安装本地项目 | 删除 `src/`、`run.ps1`、`PYTHONPATH`；`gpt_lab/` 与入口脚本放根目录；pytest 用 `pythonpath=["."]`；命令改为 `.\.venv\Scripts\python.exe ...` |
+| 2026-12-01 | M2 代码与单元测试完成，正式训练暂缓 | 用户要求先只做代码测试，确认后再训练 | 提交 `089fcfa`；训练完成后再补 `RESULTS.md` 和 M2 状态 |
 
 ---
 
