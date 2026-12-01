@@ -19,6 +19,8 @@
 | 词表大小 | 65 |
 | 词表内容 | `"\n !$&',-.3:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"` |
 | val 未知字符 | 无 |
+| 下载脚本 | `gpt_lab/data/download.py` |
+| 校验日期 | 2026-12-01（SHA256 校验通过） |
 
 ### 预处理
 
