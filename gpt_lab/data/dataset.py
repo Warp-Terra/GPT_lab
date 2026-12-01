@@ -9,6 +9,11 @@
 
 这里按连续文本切分 train/val，不随机打乱字符：
 如果随机打乱，相邻上下文可能同时出现在 train 和 val，造成数据泄漏。
+
+注意：
+- 当前只有 train/val，没有独立的 test split；val 用于训练中监控，不参与参数更新。
+- `CharDataset` 不是 `torch.utils.data.Dataset`，也不使用 DataLoader；
+  它只是持有完整编码张量的轻量容器，`get_batch` 每次随机切连续窗口。
 """
 
 from __future__ import annotations

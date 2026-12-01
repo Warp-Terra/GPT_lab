@@ -113,6 +113,19 @@ train_text
 - 如果 val 出现 train 未见的字符，`CharDataset.from_texts` 会抛错；
 - Tiny Shakespeare 的 val 没有未知字符，所以可以正常编码。
 
+### 4.1 train / val / test 的区别
+
+当前代码只有两个 split：
+
+```text
+train（90%）：用于更新模型参数
+val  （10%）：不参与训练，用于估算验证 loss、观察是否过拟合
+```
+
+**val 不等于 test。** 严格的 test set 应该只在整个项目最后评估一次，不参与任何调参决策。当前 Phase 1 先用 train/val 足够；如果以后需要更严格的最终评估，可以改成 80/10/10，或者从 val 中再固定一部分作为 test。
+
+`split_text` 目前只接受 `train_ratio`，所以返回的是 `(train_text, val_text)`，没有第三个 test split。
+
 ## 5. x / y 的右移关系
 
 以 `"First Citizen"` 为例：
@@ -146,6 +159,18 @@ y = data[i + 1 : i + block_size + 1]
 | `y` | `[B, T]` | `torch.long` | 下一个字符 |
 
 其中 `B = batch_size`，`T = block_size`，`N` 是该 split 的字符数。
+
+### 5.1 CharDataset 不是 PyTorch 的 Dataset 类
+
+这里没有继承 `torch.utils.data.Dataset`，也没有使用 `DataLoader`。
+
+`CharDataset` 只是一个小容器：
+
+- 持有整个 split 的编码张量 `train_data` / `val_data`；
+- 持有 tokenizer，方便解码检查；
+- 提供 `get_batch()`，每次随机选若干起点，切出 `[B, T]` 的连续窗口。
+
+语言模型的训练样本不是预先切好的固定列表，而是“任意一段连续文本”。所以不需要 `__len__` / `__getitem__`，也不需要 DataLoader；`get_batch` 直接完成随机采样即可。数据量变大以后，再考虑 DataLoader、memmap 或流式加载。
 
 ## 6. 实际运行结果
 
