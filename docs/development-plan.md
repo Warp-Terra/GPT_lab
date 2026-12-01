@@ -101,7 +101,7 @@ uv pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 uv pip install "numpy>=1.26" "matplotlib>=3.8" "pytest>=8.0" "tqdm>=4.66"
 ```
 
-说明：本项目**不把 `gpt-lab` 安装进 `.venv`**，而是用 `run.ps1` 设置 `PYTHONPATH=src`，pytest 则通过 `pyproject.toml` 的 `pythonpath = ["src"]` 找到包。torch 单独从 CUDA index 安装，避免 PyPI 的 CPU wheel 覆盖 CUDA wheel。详细原因写入 `docs/00_environment.md`。
+说明：本项目**不把 `gpt-lab` 安装进 `.venv`**。`gpt_lab/` 和入口脚本都在仓库根目录，运行 `python env_check.py` 时脚本目录（仓库根）自动进入 `sys.path`，因此可以直接 `import gpt_lab`；pytest 通过 `pyproject.toml` 的 `pythonpath = ["."]` 找到包。torch 单独从 CUDA index 安装，避免 PyPI 的 CPU wheel 覆盖 CUDA wheel。详细原因写入 `docs/00_environment.md`。
 
 ### 2.2 推进策略：最小闭环、纵向推进
 
@@ -140,7 +140,7 @@ M0 环境与骨架
 
 | 模块 | 内容 | 主要产出 | 验收标准 |
 |---|---|---|---|
-| **M0** | 环境与骨架 | git、`.gitignore`、`pyproject.toml`、`run.ps1`、`.venv`、CUDA 检查脚本 | GPU 上 matmul + backward 成功 |
+| **M0** | 环境与骨架 | git、`.gitignore`、`pyproject.toml`、`.venv`、根目录 CUDA 检查脚本 | GPU 上 matmul + backward 成功 |
 | **M1** | 数据与 Tokenizer | Tiny Shakespeare、CharTokenizer、split、`get_batch`、测试、数据报告 | 往返正确；`x/y` 形状和右移关系正确 |
 | **M2** | Bigram 基线 | Embedding-only LM、训练循环、评估、生成、checkpoint | val loss 低于 4.174；保存/加载可复现 |
 | **M3** | 单头因果自注意力 | Q/K/V、scaled dot-product、causal mask、dropout | 形状正确；未来 token 不影响过去输出 |
@@ -164,7 +164,7 @@ M0 环境与骨架
 
 以下约束适用于所有任务，不再在每个任务中重复：
 
-- **Python 版本**：3.12.x。默认 `python` 是 miniconda base 的 3.14.6 且没有 torch；所有命令必须使用 `.venv` 或 `run.ps1`（不安装本地项目）。
+- **Python 版本**：3.12.x。默认 `python` 是 miniconda base 的 3.14.6 且没有 torch；所有命令必须使用 `.venv\Scripts\python.exe` 或先激活 `.venv`（不安装本地项目）。
 - **平台**：原生 Windows 11，PowerShell。路径统一用 `pathlib.Path`；文本读写显式 `encoding="utf-8"`。
 - **PyTorch**：2.15.0 + CUDA 13.2。必须验证 `torch.cuda.is_available() == True`；CPU 回退路径也要能跑小配置。
 - **Phase 1 范围**：只做 Character-level；不引入 BPE、Hugging Face、AMP、TensorBoard/W&B。
@@ -207,7 +207,6 @@ GPT_lab/
 ├── pyproject.toml                  # 项目元数据、依赖说明、pytest 配置
 ├── .python-version                 # 3.12
 ├── .gitignore
-├── run.ps1                         # 设置 PYTHONPATH=src 并运行 .venv Python
 ├── configs/
 │   └── mini_gpt.yaml               # M5 加入
 ├── data/
@@ -218,7 +217,7 @@ GPT_lab/
 │   │   ├── .gitkeep
 │   │   └── vocab.json              # 生成，gitignored
 │   └── datasets.md                 # 来源、许可、SHA256、统计
-├── src/gpt_lab/
+├── gpt_lab/
 │   ├── __init__.py
 │   ├── utils/
 │   │   ├── __init__.py
@@ -242,15 +241,15 @@ GPT_lab/
 │   └── inference/
 │       ├── __init__.py
 │       └── generate.py             # 通用生成辅助
+├── env_check.py                    # M0 环境检查（根目录入口）
+├── inspect_data.py                 # M1 数据检查
+├── attention_sandbox.py            # M3 注意力实验
+├── train_bigram.py                 # M2 Bigram 训练
+├── overfit_one_batch.py            # M5 单 batch 过拟合
+├── train_mini_gpt.py               # M5 Mini-GPT 训练
+├── generate.py                     # M5 生成
+├── evaluate.py                     # M6 评估
 ├── experiments/01_mini_gpt/
-│   ├── 00_env_check.py
-│   ├── 01_inspect_data.py
-│   ├── 02_attention_sandbox.py     # M3
-│   ├── train_bigram.py             # M2
-│   ├── overfit_one_batch.py        # M5
-│   ├── train_mini_gpt.py           # M5
-│   ├── generate.py                 # M5
-│   ├── evaluate.py                 # M6
 │   └── RESULTS.md                  # 实验记录（提交）
 ├── tests/
 │   ├── test_tokenizer.py
@@ -264,7 +263,7 @@ GPT_lab/
 ├── checkpoints/                    # gitignored
 ├── logs/                           # gitignored
 └── docs/
-    ├── development-plan.md         # 本计划（M0 复制进来）
+    ├── development-plan.md         # 本计划（正式版本）
     ├── 00_environment.md
     ├── 01_data_and_tokenizer.md
     ├── 02_bigram.md
@@ -288,10 +287,10 @@ GPT_lab/
 ### Task 0：M0 环境、骨架与 CUDA 验证
 
 **Files:**
-- Create: `.gitignore`, `pyproject.toml`, `.python-version`, `run.ps1`
-- Create: `src/gpt_lab/__init__.py`, `src/gpt_lab/utils/__init__.py`, `src/gpt_lab/utils/device.py`, `src/gpt_lab/utils/seed.py`
+- Create: `.gitignore`, `pyproject.toml`, `.python-version`
+- Create: `gpt_lab/__init__.py`, `gpt_lab/utils/__init__.py`, `gpt_lab/utils/device.py`, `gpt_lab/utils/seed.py`
 - Create: `tests/test_utils.py`
-- Create: `experiments/01_mini_gpt/00_env_check.py`
+- Create: `env_check.py`
 - Create: `data/raw/.gitkeep`, `data/processed/.gitkeep`, `checkpoints/.gitkeep`, `logs/.gitkeep`
 - Create: `data/datasets.md`（先写来源和计划，M1 补统计）
 - Create: `docs/00_environment.md`
@@ -303,7 +302,7 @@ GPT_lab/
 - Produces:
   - `get_device(verbose: bool = True) -> torch.device`
   - `set_seed(seed: int) -> None`
-  - 可用的 `gpt_lab` 导入（通过 `run.ps1` + `PYTHONPATH=src`）与 `.venv`
+  - 可用的 `gpt_lab` 导入（根目录包 + 根目录入口脚本）与 `.venv`
 
 - [ ] **Step 1：初始化 git 与忽略规则**
 
@@ -336,7 +335,7 @@ logs/*
 
 ```toml
 # 本项目不安装为本地 Python 包。
-# 依赖用 uv pip install 装进 .venv；运行时用 run.ps1 把 src 加入 PYTHONPATH。
+# 依赖用 uv pip install 装进 .venv；gpt_lab/ 和入口脚本都在仓库根目录。
 
 [project]
 name = "gpt-lab"
@@ -349,22 +348,11 @@ dev = ["pytest>=8.0", "tqdm>=4.66"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["."]
 addopts = "-q"
 ```
 
 同时创建 `.python-version`，内容为 `3.12`。
-
-创建 `run.ps1`（注释用英文，避免 Windows PowerShell 5.1 误解析无 BOM UTF-8 的中文注释）：
-
-```powershell
-# Add src to PYTHONPATH and run the project's venv Python.
-# This avoids installing the local gpt-lab package into .venv.
-$env:PYTHONPATH = Join-Path $PSScriptRoot "src"
-
-& (Join-Path $PSScriptRoot ".venv\Scripts\python.exe") @args
-exit $LASTEXITCODE
-```
 
 - [ ] **Step 3：创建虚拟环境并安装依赖**
 
@@ -374,12 +362,12 @@ uv pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 uv pip install "numpy>=1.26" "matplotlib>=3.8" "pytest>=8.0" "tqdm>=4.66"
 ```
 
-**不执行 `uv pip install -e .`**。本项目不把 `gpt-lab` 安装进 `.venv`；`run.ps1` 负责设置 `PYTHONPATH=src`，pytest 通过 `pyproject.toml` 的 `pythonpath` 找到包。
+**不执行 `uv pip install -e .`**。本项目不把 `gpt-lab` 安装进 `.venv`；`gpt_lab/` 和入口脚本在仓库根目录，直接运行脚本时 Python 会自动把仓库根加入 `sys.path`；pytest 通过 `pyproject.toml` 的 `pythonpath = ["."]` 找到包。
 
 验证：
 
 ```powershell
-.\run.ps1 -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
+.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
 ```
 
 Expected: `2.15.0+cu132 ... True`。
@@ -394,7 +382,7 @@ Expected: `2.15.0+cu132 ... True`。
 运行：
 
 ```powershell
-.\run.ps1 -m pytest tests/test_utils.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_utils.py -v
 ```
 
 Expected: FAIL，`gpt_lab.utils.device` 不存在。
@@ -408,7 +396,7 @@ Expected: FAIL，`gpt_lab.utils.device` 不存在。
 
 再次运行测试，Expected: PASS。
 
-- [ ] **Step 5：实现 `00_env_check.py` 并运行**
+- [ ] **Step 5：实现 `env_check.py` 并运行**
 
 脚本必须：
 
@@ -421,14 +409,14 @@ Expected: FAIL，`gpt_lab.utils.device` 不存在。
 Run:
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/00_env_check.py
+.\.venv\Scripts\python.exe env_check.py
 ```
 
 Expected: 退出码 0；打印 `cuda_available=True`；loss 和 grad norm 都是有限值。
 
 - [ ] **Step 6：写 `docs/00_environment.md`**
 
-至少包含：版本表、安装命令、为什么 torch 单独安装、为什么不在 `.venv` 安装本地项目、`run.ps1` 和 `PYTHONPATH=src` 的用法、如何激活 `.venv`、`torch.cuda.is_available()` 为 False 时的排查顺序、CPU 回退说明、Windows 中文输出编码。
+至少包含：版本表、安装命令、为什么 torch 单独安装、为什么不在 `.venv` 安装本地项目、根目录包和入口脚本的导入原理、如何激活 `.venv`、`torch.cuda.is_available()` 为 False 时的排查顺序、CPU 回退说明、Windows 中文输出编码。
 
 - [ ] **Step 7：确认计划文件并提交**
 
@@ -452,9 +440,9 @@ git commit -m "chore: bootstrap project and verify CUDA"
 ### Task 1：M1 数据下载、CharTokenizer 与 Batching
 
 **Files:**
-- Create: `src/gpt_lab/data/__init__.py`, `src/gpt_lab/data/download.py`, `src/gpt_lab/data/char_tokenizer.py`, `src/gpt_lab/data/dataset.py`
+- Create: `gpt_lab/data/__init__.py`, `gpt_lab/data/download.py`, `gpt_lab/data/char_tokenizer.py`, `gpt_lab/data/dataset.py`
 - Create: `tests/test_tokenizer.py`, `tests/test_dataset.py`
-- Create: `experiments/01_mini_gpt/01_inspect_data.py`
+- Create: `inspect_data.py`
 - Create: `docs/01_data_and_tokenizer.md`
 - Modify: `data/datasets.md`（补来源、许可、SHA256、统计）
 
@@ -514,7 +502,7 @@ def test_save_load_roundtrip(tmp_path):
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-.\run.ps1 -m pytest tests/test_tokenizer.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_tokenizer.py -v
 ```
 
 Expected: FAIL，`CharTokenizer` 未定义。
@@ -532,7 +520,7 @@ Expected: FAIL，`CharTokenizer` 未定义。
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_tokenizer.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_tokenizer.py -v
 ```
 
 Expected: PASS。
@@ -579,7 +567,7 @@ def test_dataset_uses_train_vocab_and_rejects_unknown_val_char():
 - [ ] **Step 5：运行测试确认失败**
 
 ```powershell
-.\run.ps1 -m pytest tests/test_dataset.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_dataset.py -v
 ```
 
 Expected: FAIL。
@@ -598,8 +586,8 @@ Expected: FAIL。
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_dataset.py -v
-.\run.ps1 -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests/test_dataset.py -v
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 Expected: 全部 PASS。
@@ -620,7 +608,7 @@ Expected: 全部 PASS。
 Run:
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/01_inspect_data.py
+.\.venv\Scripts\python.exe inspect_data.py
 ```
 
 Expected: 打印 `vocab_size=65`、`train=1003854`、`val=111540`，且 `x/y` 解码后错位一位。
@@ -648,10 +636,10 @@ git commit -m "feat(data): add tiny shakespeare loader and char tokenizer"
 ### Task 2：M2 Bigram 基线、训练循环与生成
 
 **Files:**
-- Create: `src/gpt_lab/models/__init__.py`, `src/gpt_lab/models/bigram.py`
-- Create: `src/gpt_lab/training/__init__.py`, `src/gpt_lab/training/trainer.py`
-- Create: `src/gpt_lab/inference/__init__.py`, `src/gpt_lab/inference/generate.py`
-- Create: `experiments/01_mini_gpt/train_bigram.py`
+- Create: `gpt_lab/models/__init__.py`, `gpt_lab/models/bigram.py`
+- Create: `gpt_lab/training/__init__.py`, `gpt_lab/training/trainer.py`
+- Create: `gpt_lab/inference/__init__.py`, `gpt_lab/inference/generate.py`
+- Create: `train_bigram.py`
 - Create: `tests/test_bigram.py`, `tests/test_trainer.py`
 - Create: `docs/02_bigram.md`
 - Create: `experiments/01_mini_gpt/RESULTS.md`
@@ -702,7 +690,7 @@ def test_generate_shape():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-.\run.ps1 -m pytest tests/test_bigram.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_bigram.py -v
 ```
 
 Expected: FAIL。
@@ -716,7 +704,7 @@ Expected: FAIL。
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_bigram.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_bigram.py -v
 ```
 
 Expected: PASS。
@@ -760,8 +748,8 @@ def test_checkpoint_roundtrip(tmp_path):
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_trainer.py -v
-.\run.ps1 -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests/test_trainer.py -v
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 Expected: PASS。
@@ -773,7 +761,7 @@ Expected: PASS。
 Run:
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/train_bigram.py
+.\.venv\Scripts\python.exe train_bigram.py
 ```
 
 Expected:
@@ -806,11 +794,11 @@ git commit -m "feat(model): add bigram baseline and training loop"
 ### Task 3：M3 单头因果自注意力
 
 **Files:**
-- Create: `src/gpt_lab/models/attention.py`
+- Create: `gpt_lab/models/attention.py`
 - Create: `tests/test_attention.py`
-- Create: `experiments/01_mini_gpt/02_attention_sandbox.py`
+- Create: `attention_sandbox.py`
 - Create: `docs/03_attention.md`
-- Modify: `src/gpt_lab/models/__init__.py`
+- Modify: `gpt_lab/models/__init__.py`
 
 **Interfaces:**
 - Consumes: 无（只依赖 PyTorch）
@@ -859,7 +847,7 @@ def test_sequence_longer_than_block_size_raises():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-.\run.ps1 -m pytest tests/test_attention.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_attention.py -v
 ```
 
 Expected: FAIL。
@@ -878,7 +866,7 @@ Expected: FAIL。
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_attention.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_attention.py -v
 ```
 
 Expected: PASS。
@@ -890,7 +878,7 @@ Expected: PASS。
 Run:
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/02_attention_sandbox.py
+.\.venv\Scripts\python.exe attention_sandbox.py
 ```
 
 Expected: 热图下三角有值、上三角为 0；每行和为 1。
@@ -918,10 +906,10 @@ git commit -m "feat(model): add causal self-attention"
 ### Task 4：M4 多头注意力、FFN 与 Transformer Block
 
 **Files:**
-- Create: `src/gpt_lab/models/transformer.py`
+- Create: `gpt_lab/models/transformer.py`
 - Create: `tests/test_transformer.py`
 - Create: `docs/04_transformer.md`
-- Modify: `src/gpt_lab/models/__init__.py`
+- Modify: `gpt_lab/models/__init__.py`
 
 **Interfaces:**
 - Consumes: `SingleHeadAttention`
@@ -959,7 +947,7 @@ def test_block_preserves_shape_and_causality():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-.\run.ps1 -m pytest tests/test_transformer.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_transformer.py -v
 ```
 
 Expected: FAIL。
@@ -989,8 +977,8 @@ Expected: FAIL。
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_transformer.py -v
-.\run.ps1 -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests/test_transformer.py -v
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 Expected: PASS。
@@ -1018,15 +1006,15 @@ git commit -m "feat(model): add multi-head attention and transformer block"
 ### Task 5：M5 组装 Mini-GPT、单 batch 过拟合与正式训练
 
 **Files:**
-- Create: `src/gpt_lab/models/gpt.py`
-- Create: `src/gpt_lab/utils/config.py`
+- Create: `gpt_lab/models/gpt.py`
+- Create: `gpt_lab/utils/config.py`
 - Create: `configs/mini_gpt.yaml`
-- Create: `experiments/01_mini_gpt/overfit_one_batch.py`
-- Create: `experiments/01_mini_gpt/train_mini_gpt.py`
-- Create: `experiments/01_mini_gpt/generate.py`
+- Create: `overfit_one_batch.py`
+- Create: `train_mini_gpt.py`
+- Create: `generate.py`
 - Create: `tests/test_gpt.py`, `tests/test_config.py`
 - Create: `docs/05_training_and_eval.md`, `docs/06_experiment_report.md`
-- Modify: `src/gpt_lab/models/__init__.py`, `src/gpt_lab/training/trainer.py`, `pyproject.toml`（加 `pyyaml`）
+- Modify: `gpt_lab/models/__init__.py`, `gpt_lab/training/trainer.py`, `pyproject.toml`（加 `pyyaml`）
 
 **Interfaces:**
 - Consumes: `TransformerBlock`, `CharDataset`, `CharTokenizer`, `TrainConfig`
@@ -1071,7 +1059,7 @@ def test_param_count_matches_formula_for_tiny_config():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-.\run.ps1 -m pytest tests/test_gpt.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_gpt.py -v
 ```
 
 Expected: FAIL。
@@ -1092,7 +1080,7 @@ Expected: FAIL。
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests/test_gpt.py -v
+.\.venv\Scripts\python.exe -m pytest tests/test_gpt.py -v
 ```
 
 Expected: PASS。
@@ -1137,7 +1125,7 @@ train:
 Run:
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/overfit_one_batch.py
+.\.venv\Scripts\python.exe overfit_one_batch.py
 ```
 
 Expected: loss 从约 4.17 降到接近 0（例如 < 0.1）。如果降不下去，先检查数据右移、mask、loss 展平、学习率，不要继续正式训练。
@@ -1145,7 +1133,7 @@ Expected: loss 从约 4.17 降到接近 0（例如 < 0.1）。如果降不下去
 - [ ] **Step 6：运行正式训练**
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/train_mini_gpt.py --config configs/mini_gpt.yaml
+.\.venv\Scripts\python.exe train_mini_gpt.py --config configs/mini_gpt.yaml
 ```
 
 Expected:
@@ -1180,7 +1168,7 @@ git commit -m "feat(model): assemble and train mini-gpt"
 ### Task 6：M6 评估、Bigram 对比与 Phase 1 复盘
 
 **Files:**
-- Create: `experiments/01_mini_gpt/evaluate.py`
+- Create: `evaluate.py`
 - Create: `docs/07_phase1_review.md`
 - Modify: `experiments/01_mini_gpt/RESULTS.md`, `docs/06_experiment_report.md`, `README`（状态表）, `docs/development-plan.md`（进度表）
 
@@ -1200,7 +1188,7 @@ def test_perplexity_of_uniform_vocab():
 Run:
 
 ```powershell
-.\run.ps1 -m pytest tests -q
+.\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
 Expected: PASS。
@@ -1276,14 +1264,14 @@ git commit -m "docs: complete phase 1 evaluation and review"
 ### 7.3 每次提交前的命令
 
 ```powershell
-.\run.ps1 -m pytest -q
-.\run.ps1 experiments/01_mini_gpt/00_env_check.py
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe env_check.py
 ```
 
 涉及数据的改动再加：
 
 ```powershell
-.\run.ps1 experiments/01_mini_gpt/01_inspect_data.py
+.\.venv\Scripts\python.exe inspect_data.py
 ```
 
 ---
@@ -1323,7 +1311,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 
 | 模块 | 状态 | 开始日期 | 完成日期 | 提交 | 关键结果 | 备注 |
 |---|---|---|---|---|---|---|
-| M0 环境与骨架 | 待验证 | 2026-11-30 | — | bf18393, a1a383b | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；改用 `PYTHONPATH=src`，不安装本地包 | 等用户阅读 `device.py` / `seed.py` / `00_env_check.py` / `docs/00_environment.md` 后确认 |
+| M0 环境与骨架 | 待验证 | 2026-11-30 | — | bf18393, a1a383b | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；根目录包 + 根目录入口，不安装本地包 | 等用户阅读 `device.py` / `seed.py` / `env_check.py` / `docs/00_environment.md` 后确认 |
 | M1 数据与 Tokenizer | 未开始 | | | | | |
 | M2 Bigram 基线 | 未开始 | | | | | |
 | M3 单头自注意力 | 未开始 | | | | | |
@@ -1331,7 +1319,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | M5 Mini-GPT 训练 | 未开始 | | | | | |
 | M6 评估与复盘 | 未开始 | | | | | |
 
-**当前下一步：** M0 实现与验证已完成，状态为“待验证”。请用户按顺序阅读 `src/gpt_lab/utils/device.py`、`src/gpt_lab/utils/seed.py`、`tests/test_utils.py`、`experiments/01_mini_gpt/00_env_check.py` 和 `docs/00_environment.md`，确认理解后再进入 M1。
+**当前下一步：** M0 实现与验证已完成，状态为“待验证”。请用户按顺序阅读 `gpt_lab/utils/device.py`、`gpt_lab/utils/seed.py`、`tests/test_utils.py`、`env_check.py` 和 `docs/00_environment.md`，确认理解后再进入 M1。
 
 ---
 
@@ -1357,22 +1345,20 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | 2026-11-30 | 初始计划创建 | 用户确认路线 A、原生 Windows 环境、模块化教学库 | Phase 1 按 M0-M6 执行 |
 | 2026-11-30 | 固定 Tiny Shakespeare SHA256 与数据统计 | 保证数据可复现 | M1 下载脚本使用固定校验值 |
 | 2026-11-30 | 计划文件写入仓库 `docs/development-plan.md` | 用户切换到执行模式，要求先落盘计划 | 后续以仓库版本为准；Task 0 不再复制 |
-| 2026-12-01 | 本地项目导入方式改为 `PYTHONPATH=src` | 用户不希望把本地 `gpt-lab` 安装进 `.venv` | 卸载 editable 包；新增 `run.ps1`；pytest 加 `pythonpath=["src"]`；文档命令改为 `.\run.ps1` |
+| 2026-12-01 | 工程结构简化为根目录包 + 根目录入口 | 用户觉得架构复杂，不希望安装本地项目 | 删除 `src/`、`run.ps1`、`PYTHONPATH`；`gpt_lab/` 与入口脚本放根目录；pytest 用 `pythonpath=["."]`；命令改为 `.\.venv\Scripts\python.exe ...` |
 
 ---
 
-## 12. 下一步
+## 12. 当前状态与下一步
 
-1. 用户审阅本计划。
-2. 切换到执行模式（当前 Plan 模式不能改代码）。
-3. 执行 Task 0：
-   - 初始化 git；
-   - 创建 `.venv` 并安装 CUDA 版 PyTorch；
-   - 写 `00_env_check.py`；
-   - 跑通 GPU matmul + backward；
-   - 写 `docs/00_environment.md`；
-   - 确认 `docs/development-plan.md` 已在仓库中；
-   - 提交 `chore: bootstrap project and verify CUDA`。
-4. M0 完成后，用户阅读环境检查脚本和文档，确认理解后再进入 M1。
+- M0 已实现并验证：环境、骨架、`get_device`、`set_seed`、CUDA 检查、4 个测试。
+- 工程结构已简化为**根目录包 + 根目录入口**：`gpt_lab/`、`env_check.py`、`tests/`，不安装本地项目。
+- 当前状态：**待用户阅读确认**。
 
-> 建议执行方式：**Native（当前会话逐模块实现）**。这是学习型项目，需要频繁解释代码、回答“为什么”、根据你的理解调整节奏；子代理流水线更适合接口稳定、任务独立的工程改造。
+下一步：
+
+1. 用户阅读 `gpt_lab/utils/device.py`、`gpt_lab/utils/seed.py`、`tests/test_utils.py`、`env_check.py`、`docs/00_environment.md`。
+2. 确认理解或有疑问先讨论。
+3. 确认后进入 **M1：Tiny Shakespeare 下载 + CharTokenizer + batching**。
+
+> 执行方式：**Native（当前会话逐模块实现）**。这是学习型项目，需要频繁解释代码、回答“为什么”、根据你的理解调整节奏。

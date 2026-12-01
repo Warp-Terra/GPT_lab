@@ -1,6 +1,6 @@
 # 本项目不安装为本地 Python 包。
-# 依赖用 `uv pip install ...` 装进 .venv；运行时用 run.ps1 把 src 加入 PYTHONPATH。
-# pytest 通过下面的 pythonpath 配置找到 src/gpt_lab。
+# 依赖用 `uv pip install ...` 装进 .venv；入口脚本放在仓库根目录，直接运行即可。
+# pytest 通过下面的 pythonpath 配置找到根目录的 gpt_lab。
 
 [project]
 name = "gpt-lab"
@@ -14,5 +14,5 @@ dev = ["pytest>=8.0", "tqdm>=4.66"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["."]
 addopts = "-q"

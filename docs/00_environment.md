@@ -8,12 +8,12 @@
 |---|---|---|
 | 操作系统 | Windows 11 原生 | 不使用 WSL |
 | Python | 3.12.x | 不使用 miniconda base 的 3.14.6 |
-| uv | 0.13.x | 创建虚拟环境和安装第三方依赖 |
+| uv | 0.13.x | 创建虚拟环境和安装第三方依赖；角色等价于 conda |
 | PyTorch | 2.15.0 + CUDA 13.2 | 从 PyTorch 专用 index 安装 |
 | GPU | NVIDIA RTX 3060 12GB | 驱动 617.42 |
 | pytest | 9.x | 单元测试 |
 
-实际安装结果以 `.\run.ps1 experiments\01_mini_gpt\00_env_check.py` 的输出为准。
+实际安装结果以 `env_check.py` 的输出为准。
 
 ## 2. 安装步骤
 
@@ -25,77 +25,37 @@ uv pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 uv pip install "numpy>=1.26" "matplotlib>=3.8" "pytest>=8.0" "tqdm>=4.66"
 ```
 
-注意：**不执行 `uv pip install -e .`**。本项目不把 `gpt-lab` 安装进 `.venv`，而是通过 `PYTHONPATH=src` 让 Python 找到源码。详见第 3 节。
+注意：**不执行 `uv pip install -e .`**。本项目不把 `gpt-lab` 安装进 `.venv`，而是把 `gpt_lab/` 直接放在仓库根目录。入口脚本也在根目录，运行时 Python 会自动把脚本所在目录（仓库根）加入 `sys.path`，所以 `import gpt_lab` 直接可用。
 
 验证：
 
 ```powershell
-.\run.ps1 -c "import gpt_lab; print(gpt_lab.__file__)"
-```
-
-预期输出指向：
-
-```text
-D:\xuanyi\work\develop\GPT_lab\src\gpt_lab\__init__.py
-```
-
-然后运行完整的环境检查：
-
-```powershell
-.\run.ps1 experiments\01_mini_gpt\00_env_check.py
+.\.venv\Scripts\python.exe env_check.py
 ```
 
 预期看到 `CUDA available: True`、GPU 名称、loss 和梯度范数，最后打印 `OK: CUDA matmul + autograd 验证通过。`
 
-## 3. 为什么不安装本地项目
+## 3. 运行方式
 
-Python 默认只会在 `sys.path` 中查找模块。我们的源码在 `src/gpt_lab/`，而脚本在 `experiments/01_mini_gpt/`，所以直接运行脚本时，Python 不会自动找到 `gpt_lab`。
-
-有几种解决方案：
-
-| 方案 | 做法 | 评价 |
-|---|---|---|
-| editable install | `uv pip install -e .` | 标准做法，但会在 `.venv` 里注册本地包；本项目不采用 |
-| PYTHONPATH | 运行时把 `src` 加入 `PYTHONPATH` | 本项目采用；不安装本地包 |
-| 修改每个脚本的 `sys.path` | 每个脚本开头 `sys.path.insert(...)` | 重复、容易忘，不采用 |
-
-本项目采用 **PYTHONPATH**：
-
-- `run.ps1` 只给当前 Python 进程设置 `PYTHONPATH=src`；
-- pytest 通过 `pyproject.toml` 里的 `pythonpath = ["src"]` 找到包；
-- `.venv` 里只有第三方依赖，没有 `gpt-lab` 本地包。
-
-如果之前误装过，可以卸载：
+推荐直接调用项目自己的 `.venv` Python：
 
 ```powershell
-uv pip uninstall gpt-lab
-```
+# 环境检查
+.\.venv\Scripts\python.exe env_check.py
 
-仓库里的 `uv.lock` 只是依赖解析记录。本项目不使用 `uv sync`，也不使用 `uv run`（它会尝试同步项目并可能重新安装本地包）；统一用 `run.ps1` 或直接调用 `.venv\Scripts\python.exe`。
-
-### 运行方式
-
-推荐统一用 `run.ps1`：
-
-```powershell
-# 运行脚本
-.\run.ps1 experiments\01_mini_gpt\00_env_check.py
-
-# 运行 pytest
-.\run.ps1 -m pytest -q
+# 运行全部测试
+.\.venv\Scripts\python.exe -m pytest -q
 
 # 运行一行 Python
-.\run.ps1 -c "import gpt_lab; print(gpt_lab.__file__)"
+.\.venv\Scripts\python.exe -c "import gpt_lab; print(gpt_lab.__file__)"
 ```
 
-`run.ps1` 使用项目自己的 `.venv\Scripts\python.exe`，不会触发 `uv run` 的项目同步/安装。
-
-### 手动激活虚拟环境
+也可以先激活环境，再使用 `python`：
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:PYTHONPATH = "src"
-python experiments\01_mini_gpt\00_env_check.py
+python env_check.py
+python -m pytest -q
 ```
 
 如果遇到执行策略限制：
@@ -104,6 +64,29 @@ python experiments\01_mini_gpt\00_env_check.py
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
+
+### 为什么不需要 PYTHONPATH 或本地安装
+
+当前目录结构是：
+
+```text
+GPT_lab/
+├── gpt_lab/          # 模块包，位于仓库根目录
+├── env_check.py      # 入口脚本，位于仓库根目录
+└── tests/
+```
+
+运行 `python env_check.py` 时，Python 会把脚本所在目录（仓库根）放在 `sys.path[0]`，因此能直接 `import gpt_lab`。
+
+pytest 通过 `pyproject.toml` 里的配置找到包：
+
+```toml
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+```
+
+这比 `src/` 布局 + editable install / `PYTHONPATH` 更简单，也更接近“PyTorch + 一个环境”的旧习惯。
 
 ## 4. 为什么 torch 单独安装
 
@@ -125,9 +108,9 @@ uv pip install --force-reinstall torch==2.15.0 --index-url https://download.pyto
 
 按这个顺序检查，不要一上来就重装驱动：
 
-1. **确认 Python 版本**：`.\run.ps1 --version` 应为 3.12.x。
-2. **确认 torch 版本**：`.\run.ps1 -c "import torch; print(torch.__version__, torch.version.cuda)"`。如果显示 `+cpu` 或 `CUDA None`，说明装的是 CPU wheel。
-3. **确认虚拟环境**：`.\run.ps1 -c "import sys; print(sys.executable)"` 应指向项目下的 `.venv`。
+1. **确认 Python 版本**：`.\.venv\Scripts\python.exe --version` 应为 3.12.x。
+2. **确认 torch 版本**：`.\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.version.cuda)"`。如果显示 `+cpu` 或 `CUDA None`，说明装的是 CPU wheel。
+3. **确认虚拟环境**：`.\.venv\Scripts\python.exe -c "import sys; print(sys.executable)"` 应指向项目下的 `.venv`。
 4. **确认驱动**：`nvidia-smi` 能看到 RTX 3060 和驱动版本。
 5. **重装 CUDA wheel**：使用上面的 `--force-reinstall` 命令。
 6. **最后才考虑更新驱动**：CUDA wheel 自带运行时，通常只需要驱动足够新。
@@ -145,15 +128,17 @@ CPU 模式下建议降低 `batch_size`、`block_size`、`n_layer` 和 `n_embd`�
 ## 7. 目录约定
 
 - `.venv/`：虚拟环境，不提交。
-- `run.ps1`：设置 `PYTHONPATH=src` 并运行 `.venv` Python，提交。
+- `gpt_lab/`：可复用模块，提交。
+- `env_check.py`：M0 环境检查入口，提交。
 - `data/raw/`：原始数据，不提交。
 - `data/processed/`：词表等中间产物，不提交。
 - `checkpoints/`：模型权重，不提交。
 - `logs/`：训练日志和图表，不提交。
-- `docs/`：原理文档和开发计划，提交。
-- `src/gpt_lab/`：可复用代码，提交。
+- `experiments/`：实验配置、结果记录和探索脚本的归档；可提交。
 - `tests/`：测试，提交。
-- `experiments/01_mini_gpt/`：实验入口，提交。
+- `docs/`：原理文档和开发计划，提交。
+
+后续模块的入口脚本（如 `inspect_data.py`、`train_bigram.py`、`train_mini_gpt.py`）也放在仓库根目录，直接运行。
 
 ## 8. Windows 控制台中文输出
 
@@ -171,16 +156,14 @@ chcp 65001
 
 这只影响当前 PowerShell 会话，不会修改项目文件。
 
-`run.ps1` 内部使用英文注释，是因为 Windows PowerShell 5.1 在读取无 BOM 的 UTF-8 脚本时，中文注释可能被错误解析。代码文件本身仍然是 UTF-8，Python 读取中文没有问题。
-
 ## 9. 快速命令
 
 ```powershell
-# 运行全部测试
-.\run.ps1 -m pytest -q
-
 # 环境检查
-.\run.ps1 experiments\01_mini_gpt\00_env_check.py
+.\.venv\Scripts\python.exe env_check.py
+
+# 运行全部测试
+.\.venv\Scripts\python.exe -m pytest -q
 
 # 查看当前 git 状态
 git status

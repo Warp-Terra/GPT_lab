@@ -1,7 +1,7 @@
-"""M0 环境检查：确认 Python、PyTorch、CUDA 和自动微分都能正常工作。
+r"""M0 环境检查：确认 Python、PyTorch、CUDA 和自动微分都能正常工作。
 
-运行：
-    uv run python experiments/01_mini_gpt/00_env_check.py
+运行（在仓库根目录）：
+    .\.venv\Scripts\python.exe env_check.py
 
 这个脚本不是“import 成功就算通过”，而是会在 GPU 上真正做一次
 矩阵乘法和反向传播，确保 CUDA kernel 与 autograd 都可用。
