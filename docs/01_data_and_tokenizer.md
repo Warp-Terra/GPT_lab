@@ -62,6 +62,40 @@ itos = {i: ch for i, ch in enumerate(chars)}
 4. **词表保存为 JSON**：`{"version": 1, "chars": [...]}`，UTF-8，`ensure_ascii=False`。
    推理时加载词表即可还原字符。
 
+### 3.1 encode/decode 不是 Transformer 的 Encoder/Decoder
+
+名字虽然一样，但完全是两套东西：
+
+| 名称 | 是什么 | 做什么 |
+|---|---|---|
+| `CharTokenizer.encode` | 普通 Python 方法 + 字典查表 | 文本 → token id |
+| `CharTokenizer.decode` | 普通 Python 方法 + 字典查表 | token id → 文本 |
+| Transformer Encoder | 神经网络模块 | 多层 self-attention + FFN，输出表示 |
+| Transformer Decoder | 神经网络模块 | masked self-attention + FFN，自回归生成 |
+
+`CharTokenizer` 没有参数、没有 attention、没有训练过程。Phase 1 的 Mini-GPT 是 **decoder-only**，没有单独的 encoder。
+
+### 3.2 词表文件里到底存了什么
+
+`CharTokenizer.from_text(train_text)` 会扫描整个 train 文本，用 `set()` 收集所有出现过的字符（包括标点、空格、换行），排序后给每个字符分配一个 id。
+
+但注意区分两件事：
+
+1. **词表**：只保存“唯一字符集合 + id 映射”。Tiny Shakespeare 只有 65 个唯一字符，所以 `vocab.json` 里只有 65 个字符，不是 111 万个字符。
+2. **编码后的语料**：`CharDataset.from_texts` 调用 `tokenizer.encode(train_text)`，把整段 train 文本变成 `[N]` 的 `torch.long` 张量。这个张量目前在内存中，不写入 `vocab.json`。
+
+数据流是：
+
+```text
+train_text
+  → CharTokenizer.from_text(train_text)   # 扫描全文，收集唯一字符，建立映射
+  → tokenizer
+       ├─ save() → data/processed/vocab.json   # 只保存 65 个字符
+       └─ encode(train_text) → [N] token ids   # 编码整段语料，保存在内存
+```
+
+`vocab.json` 是 `inspect_data.py` 运行后保存的产物，不是源头。删除它，下一次运行仍可以从 train 文本重新构建。训练时从 train 文本重建词表可以避免使用过期文件；推理时则应该加载训练时保存的词表，保证 id 映射一致。
+
 ## 4. 为什么连续切分、只用 train 建词表
 
 按连续位置切分：

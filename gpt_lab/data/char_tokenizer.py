@@ -10,6 +10,10 @@ Phase 1 使用字符级 tokenizer，而不是 BPE：
 
     "hello"  ->  [7, 4, 11, 11, 14]  ->  "hello"
 
+注意：这里的 `encode` / `decode` 是 tokenizer 的“文本 ↔ id”映射，
+不是 Transformer 的 Encoder/Decoder 网络模块。后者是带 attention 和
+FFN 的神经网络层；这里只是字典查表，没有任何参数，也不参与训练。
+
 词表按字符排序，保证同一份训练文本每次构建出的 id 映射完全一致。
 """
 
@@ -42,12 +46,19 @@ class CharTokenizer:
     def from_text(cls, text: str) -> "CharTokenizer":
         """从文本构建词表。
 
+        它会扫描整个 text，收集所有出现过的字符（包括标点、空格、换行），
+        排序后建立字符表。注意：这里保存的是“唯一字符集合 + id 映射”，
+        不是把整段文本的每个字符都写进词表；真正的文本 → id 编码由
+        `encode()` 完成。
+
         用 `sorted(set(text))` 而不是 `dict.fromkeys(text)`：
         前者对字符集合排序，后者依赖字符首次出现的顺序。
         排序后的词表在保存/加载和不同运行之间更稳定。
         """
         if not text:
             raise ValueError("text must not be empty")
+        # set(text) 扫描整个 text，得到所有出现过的唯一字符（含标点/空格/换行）。
+        # sorted 保证映射顺序稳定；这里只保存字符集合，不保存整段编码结果。
         return cls(sorted(set(text)))
 
     @property
