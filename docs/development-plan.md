@@ -592,7 +592,7 @@ Run:
 
 Expected: 全部 PASS。
 
-- [ ] **Step 7：实现并运行 `01_inspect_data.py`**
+- [ ] **Step 7：实现并运行 `inspect_data.py`**
 
 脚本顺序必须是：读取原文 → `split_text` → 用 train 文本建 `CharTokenizer` → `CharDataset.from_texts`。
 
