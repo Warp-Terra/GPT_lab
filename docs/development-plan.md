@@ -1323,7 +1323,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 
 | 模块 | 状态 | 开始日期 | 完成日期 | 提交 | 关键结果 | 备注 |
 |---|---|---|---|---|---|---|
-| M0 环境与骨架 | 待验证 | 2026-11-30 | — | 待本次提交 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；改用 `PYTHONPATH=src`，不安装本地包 | 等用户阅读 `device.py` / `seed.py` / `00_env_check.py` / `docs/00_environment.md` 后确认 |
+| M0 环境与骨架 | 待验证 | 2026-11-30 | — | bf18393, a1a383b | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；改用 `PYTHONPATH=src`，不安装本地包 | 等用户阅读 `device.py` / `seed.py` / `00_env_check.py` / `docs/00_environment.md` 后确认 |
 | M1 数据与 Tokenizer | 未开始 | | | | | |
 | M2 Bigram 基线 | 未开始 | | | | | |
 | M3 单头自注意力 | 未开始 | | | | | |
