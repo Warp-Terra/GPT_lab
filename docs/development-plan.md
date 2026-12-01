@@ -1307,11 +1307,11 @@ git commit -m "docs: complete phase 1 evaluation and review"
 
 ## 9. 进度跟踪
 
-**最后更新：2026-11-30**
+**最后更新：2026-12-01**
 
 | 模块 | 状态 | 开始日期 | 完成日期 | 提交 | 关键结果 | 备注 |
 |---|---|---|---|---|---|---|
-| M0 环境与骨架 | 待验证 | 2026-11-30 | — | bf18393, a1a383b, 5123319 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；根目录包 + 根目录入口，不安装本地包 | 等用户阅读 `device.py` / `seed.py` / `env_check.py` / `docs/00_environment.md` 后确认 |
+| M0 环境与骨架 | 已完成 | 2026-11-30 | 2026-12-01 | bf18393, a1a383b, 5123319 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；根目录包 + 根目录入口，不安装本地包 | 用户已阅读并确认 |
 | M1 数据与 Tokenizer | 未开始 | | | | | |
 | M2 Bigram 基线 | 未开始 | | | | | |
 | M3 单头自注意力 | 未开始 | | | | | |
@@ -1319,7 +1319,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | M5 Mini-GPT 训练 | 未开始 | | | | | |
 | M6 评估与复盘 | 未开始 | | | | | |
 
-**当前下一步：** M0 实现与验证已完成，状态为“待验证”。请用户按顺序阅读 `gpt_lab/utils/device.py`、`gpt_lab/utils/seed.py`、`tests/test_utils.py`、`env_check.py` 和 `docs/00_environment.md`，确认理解后再进入 M1。
+**当前下一步：** M0 已完成并经用户确认。开始 M1：Tiny Shakespeare 下载 + CharTokenizer + `get_batch` 数据管道。
 
 ---
 
