@@ -640,7 +640,7 @@ git commit -m "feat(data): add tiny shakespeare loader and char tokenizer"
 - Create: `gpt_lab/training/__init__.py`, `gpt_lab/training/trainer.py`
 - Create: `gpt_lab/inference/__init__.py`, `gpt_lab/inference/generate.py`
 - Create: `train_bigram.py`
-- Create: `tests/test_bigram.py`, `tests/test_trainer.py`
+- Create: `tests/test_bigram.py`, `tests/test_trainer.py`, `tests/test_generate.py`
 - Create: `docs/02_bigram.md`
 - Create: `experiments/01_mini_gpt/RESULTS.md`
 
@@ -652,7 +652,7 @@ git commit -m "feat(data): add tiny shakespeare loader and char tokenizer"
   - `BigramLanguageModel.generate(idx: Tensor, max_new_tokens: int, temperature: float = 1.0) -> Tensor`
   - `TrainConfig` dataclass：`batch_size`, `block_size`, `max_steps`, `eval_interval`, `eval_iters`, `learning_rate`, `weight_decay`, `grad_clip`, `seed`, `device`
   - `estimate_loss(model, dataset, config, split: Literal["train", "val"]) -> float`
-  - `train(model, dataset, config) -> dict[str, float]`
+  - `train(model, dataset, config) -> dict[str, Any]`，包含 `train_loss`、`val_loss`、`history`、`steps`
   - `save_checkpoint(path: Path, model: nn.Module, metadata: dict) -> None`
   - `load_checkpoint(path: Path, model: nn.Module) -> dict`
 
@@ -740,9 +740,8 @@ def test_checkpoint_roundtrip(tmp_path):
 训练循环要求：
 
 - 每个 `eval_interval` 在 train/val 上评估；
-- 记录 `step, train_loss, val_loss` 到 `logs/01_mini_gpt/bigram_log.csv`；
-- 用 matplotlib 保存 loss 曲线到 `logs/01_mini_gpt/bigram_loss.png`；
-- 保存 checkpoint 到 `checkpoints/mini_gpt/bigram.pt`；
+- `train()` 返回 `history`（`step, train_loss, val_loss`），保持 trainer 与文件路径解耦；
+- 由 `train_bigram.py` 负责写 CSV、保存 loss 曲线和 checkpoint；
 - 注释解释 `model.train()` / `model.eval()`、`torch.no_grad()`、梯度清零的顺序。
 
 Run:
@@ -754,11 +753,13 @@ Run:
 
 Expected: PASS。
 
-- [ ] **Step 6：实现并运行 `train_bigram.py`**
+- [ ] **Step 6：实现 `train_bigram.py`（正式训练等待用户确认后运行）**
 
-流程：下载/加载数据 → 建 tokenizer 和 dataset → 建 bigram → 训练 → 评估 → 生成样例 → 保存 checkpoint/曲线。
+流程：下载/加载数据 → 建 tokenizer 和 dataset → 建 bigram → 训练 → 评估 → 生成样例 → 保存 checkpoint/CSV/曲线。
 
-Run:
+> 用户要求先只做代码测试，不运行正式训练。因此本步骤先完成脚本和单元测试；`train_bigram.py` 的实际运行、loss 记录和样例生成等用户确认后再做。
+
+Run（用户确认后）：
 
 ```powershell
 .\.venv\Scripts\python.exe train_bigram.py
@@ -770,10 +771,10 @@ Expected:
 - 生成的是字符级“乱码”，但所有字符都在词表内；
 - checkpoint 可加载并复现生成结果。
 
-- [ ] **Step 7：写文档、记录结果、提交**
+- [ ] **Step 7：写文档、提交代码；训练后补结果**
 
 写 `docs/02_bigram.md`：Embedding-only LM、交叉熵、为什么它是基线、初始 loss 为什么是 `ln(V)`。
-把实际 loss、样例、耗时写入 `experiments/01_mini_gpt/RESULTS.md`。
+代码和单元测试完成后先提交；正式训练完成后再把实际 loss、样例、耗时写入 `experiments/01_mini_gpt/RESULTS.md` 并追加文档提交。
 
 ```powershell
 git add .
@@ -787,7 +788,7 @@ git commit -m "feat(model): add bigram baseline and training loop"
 - `model.train()` 和 `model.eval()` 在这个模型里有什么影响？在后面的 dropout 模型里呢？
 - checkpoint 里应该保存哪些东西，才能独立复现生成？
 
-**DoD：** 测试全绿；bigram 训练完成；loss 曲线和样例记录；文档完成；提交存在。
+**DoD：** 测试全绿；代码提交；正式训练完成并记录 loss 曲线/样例（待用户确认后）；文档完成。
 
 ---
 
