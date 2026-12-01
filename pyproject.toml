@@ -1,6 +1,6 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+# 本项目不安装为本地 Python 包。
+# 依赖用 `uv pip install ...` 装进 .venv；运行时用 run.ps1 把 src 加入 PYTHONPATH。
+# pytest 通过下面的 pythonpath 配置找到 src/gpt_lab。
 
 [project]
 name = "gpt-lab"
@@ -12,9 +12,7 @@ dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "tqdm>=4.66"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/gpt_lab"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q"

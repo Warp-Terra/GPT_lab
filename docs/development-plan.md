@@ -98,10 +98,10 @@ GPT_lab 是一个以 PyTorch 为核心的个人 AI 学习与工程实验项目�
 git init
 uv venv --python 3.12
 uv pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
-uv pip install -e ".[dev]"
+uv pip install "numpy>=1.26" "matplotlib>=3.8" "pytest>=8.0" "tqdm>=4.66"
 ```
 
-说明：`torch` 不写进 `pyproject.toml` 的默认依赖，避免 `uv pip install -e .` 从 PyPI 装上 CPU wheel 覆盖 CUDA wheel。详细原因写入 `docs/00_environment.md`。
+说明：本项目**不把 `gpt-lab` 安装进 `.venv`**，而是用 `run.ps1` 设置 `PYTHONPATH=src`，pytest 则通过 `pyproject.toml` 的 `pythonpath = ["src"]` 找到包。torch 单独从 CUDA index 安装，避免 PyPI 的 CPU wheel 覆盖 CUDA wheel。详细原因写入 `docs/00_environment.md`。
 
 ### 2.2 推进策略：最小闭环、纵向推进
 
@@ -140,7 +140,7 @@ M0 环境与骨架
 
 | 模块 | 内容 | 主要产出 | 验收标准 |
 |---|---|---|---|
-| **M0** | 环境与骨架 | git、`.gitignore`、`pyproject.toml`、`.venv`、CUDA 检查脚本 | GPU 上 matmul + backward 成功 |
+| **M0** | 环境与骨架 | git、`.gitignore`、`pyproject.toml`、`run.ps1`、`.venv`、CUDA 检查脚本 | GPU 上 matmul + backward 成功 |
 | **M1** | 数据与 Tokenizer | Tiny Shakespeare、CharTokenizer、split、`get_batch`、测试、数据报告 | 往返正确；`x/y` 形状和右移关系正确 |
 | **M2** | Bigram 基线 | Embedding-only LM、训练循环、评估、生成、checkpoint | val loss 低于 4.174；保存/加载可复现 |
 | **M3** | 单头因果自注意力 | Q/K/V、scaled dot-product、causal mask、dropout | 形状正确；未来 token 不影响过去输出 |
@@ -164,7 +164,7 @@ M0 环境与骨架
 
 以下约束适用于所有任务，不再在每个任务中重复：
 
-- **Python 版本**：3.12.x。默认 `python` 是 miniconda base 的 3.14.6 且没有 torch；所有命令必须使用 `.venv` 或 `uv run`。
+- **Python 版本**：3.12.x。默认 `python` 是 miniconda base 的 3.14.6 且没有 torch；所有命令必须使用 `.venv` 或 `run.ps1`（不安装本地项目）。
 - **平台**：原生 Windows 11，PowerShell。路径统一用 `pathlib.Path`；文本读写显式 `encoding="utf-8"`。
 - **PyTorch**：2.15.0 + CUDA 13.2。必须验证 `torch.cuda.is_available() == True`；CPU 回退路径也要能跑小配置。
 - **Phase 1 范围**：只做 Character-level；不引入 BPE、Hugging Face、AMP、TensorBoard/W&B。
@@ -204,9 +204,10 @@ Phase 1 完成后的仓库结构（`README` 暂不改名，保留原内容）：
 ```text
 GPT_lab/
 ├── README                          # 项目总览 + 当前状态表
-├── pyproject.toml                  # 包信息、dev 依赖、pytest 配置
+├── pyproject.toml                  # 项目元数据、依赖说明、pytest 配置
 ├── .python-version                 # 3.12
 ├── .gitignore
+├── run.ps1                         # 设置 PYTHONPATH=src 并运行 .venv Python
 ├── configs/
 │   └── mini_gpt.yaml               # M5 加入
 ├── data/
@@ -287,8 +288,9 @@ GPT_lab/
 ### Task 0：M0 环境、骨架与 CUDA 验证
 
 **Files:**
-- Create: `.gitignore`, `pyproject.toml`, `.python-version`
+- Create: `.gitignore`, `pyproject.toml`, `.python-version`, `run.ps1`
 - Create: `src/gpt_lab/__init__.py`, `src/gpt_lab/utils/__init__.py`, `src/gpt_lab/utils/device.py`, `src/gpt_lab/utils/seed.py`
+- Create: `tests/test_utils.py`
 - Create: `experiments/01_mini_gpt/00_env_check.py`
 - Create: `data/raw/.gitkeep`, `data/processed/.gitkeep`, `checkpoints/.gitkeep`, `logs/.gitkeep`
 - Create: `data/datasets.md`（先写来源和计划，M1 补统计）
@@ -301,7 +303,7 @@ GPT_lab/
 - Produces:
   - `get_device(verbose: bool = True) -> torch.device`
   - `set_seed(seed: int) -> None`
-  - 可用的 `gpt_lab` 可编辑安装与 `.venv`
+  - 可用的 `gpt_lab` 导入（通过 `run.ps1` + `PYTHONPATH=src`）与 `.venv`
 
 - [ ] **Step 1：初始化 git 与忽略规则**
 
@@ -333,9 +335,8 @@ logs/*
 关键内容：
 
 ```toml
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+# 本项目不安装为本地 Python 包。
+# 依赖用 uv pip install 装进 .venv；运行时用 run.ps1 把 src 加入 PYTHONPATH。
 
 [project]
 name = "gpt-lab"
@@ -346,38 +347,66 @@ dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "tqdm>=4.66"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/gpt_lab"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q"
 ```
 
 同时创建 `.python-version`，内容为 `3.12`。
+
+创建 `run.ps1`（注释用英文，避免 Windows PowerShell 5.1 误解析无 BOM UTF-8 的中文注释）：
+
+```powershell
+# Add src to PYTHONPATH and run the project's venv Python.
+# This avoids installing the local gpt-lab package into .venv.
+$env:PYTHONPATH = Join-Path $PSScriptRoot "src"
+
+& (Join-Path $PSScriptRoot ".venv\Scripts\python.exe") @args
+exit $LASTEXITCODE
+```
 
 - [ ] **Step 3：创建虚拟环境并安装依赖**
 
 ```powershell
 uv venv --python 3.12
 uv pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
-uv pip install -e ".[dev]"
+uv pip install "numpy>=1.26" "matplotlib>=3.8" "pytest>=8.0" "tqdm>=4.66"
 ```
+
+**不执行 `uv pip install -e .`**。本项目不把 `gpt-lab` 安装进 `.venv`；`run.ps1` 负责设置 `PYTHONPATH=src`，pytest 通过 `pyproject.toml` 的 `pythonpath` 找到包。
 
 验证：
 
 ```powershell
-uv run python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
+.\run.ps1 -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())"
 ```
 
 Expected: `2.15.0+cu132 ... True`。
 
-- [ ] **Step 4：实现 `device.py` 与 `seed.py`**
+- [ ] **Step 4：先写失败测试，再实现 `device.py` 与 `seed.py`**
 
-`get_device`：优先 `cuda`，否则 `cpu`；`verbose=True` 时打印设备名和显存。
-`set_seed`：设置 `random`、`numpy.random`、`torch.manual_seed`、`torch.cuda.manual_seed_all`。
+先写 `tests/test_utils.py`，覆盖：
+
+- `get_device(verbose=False)` 返回 `torch.device`，有 CUDA 时为 `cuda`，否则为 `cpu`；
+- `set_seed` 对 `torch`、Python `random`、NumPy 的随机序列都可复现。
+
+运行：
+
+```powershell
+.\run.ps1 -m pytest tests/test_utils.py -v
+```
+
+Expected: FAIL，`gpt_lab.utils.device` 不存在。
+
+然后实现：
+
+- `get_device`：优先 `cuda`，否则 `cpu`；`verbose=True` 时打印设备名和显存。
+- `set_seed`：设置 `random`、`numpy.random`、`torch.manual_seed`、`torch.cuda.manual_seed_all`。
 
 注释必须说明：为什么 CPU 回退路径要保留；为什么 seed 不能保证所有 CUDA 算子完全确定性。
+
+再次运行测试，Expected: PASS。
 
 - [ ] **Step 5：实现 `00_env_check.py` 并运行**
 
@@ -392,14 +421,14 @@ Expected: `2.15.0+cu132 ... True`。
 Run:
 
 ```powershell
-uv run python experiments/01_mini_gpt/00_env_check.py
+.\run.ps1 experiments/01_mini_gpt/00_env_check.py
 ```
 
 Expected: 退出码 0；打印 `cuda_available=True`；loss 和 grad norm 都是有限值。
 
 - [ ] **Step 6：写 `docs/00_environment.md`**
 
-至少包含：版本表、安装命令、为什么 torch 单独安装、如何激活 `.venv`、`torch.cuda.is_available()` 为 False 时的排查顺序、CPU 回退说明。
+至少包含：版本表、安装命令、为什么 torch 单独安装、为什么不在 `.venv` 安装本地项目、`run.ps1` 和 `PYTHONPATH=src` 的用法、如何激活 `.venv`、`torch.cuda.is_available()` 为 False 时的排查顺序、CPU 回退说明、Windows 中文输出编码。
 
 - [ ] **Step 7：确认计划文件并提交**
 
@@ -485,7 +514,7 @@ def test_save_load_roundtrip(tmp_path):
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-uv run pytest tests/test_tokenizer.py -v
+.\run.ps1 -m pytest tests/test_tokenizer.py -v
 ```
 
 Expected: FAIL，`CharTokenizer` 未定义。
@@ -503,7 +532,7 @@ Expected: FAIL，`CharTokenizer` 未定义。
 Run:
 
 ```powershell
-uv run pytest tests/test_tokenizer.py -v
+.\run.ps1 -m pytest tests/test_tokenizer.py -v
 ```
 
 Expected: PASS。
@@ -550,7 +579,7 @@ def test_dataset_uses_train_vocab_and_rejects_unknown_val_char():
 - [ ] **Step 5：运行测试确认失败**
 
 ```powershell
-uv run pytest tests/test_dataset.py -v
+.\run.ps1 -m pytest tests/test_dataset.py -v
 ```
 
 Expected: FAIL。
@@ -569,8 +598,8 @@ Expected: FAIL。
 Run:
 
 ```powershell
-uv run pytest tests/test_dataset.py -v
-uv run pytest -q
+.\run.ps1 -m pytest tests/test_dataset.py -v
+.\run.ps1 -m pytest -q
 ```
 
 Expected: 全部 PASS。
@@ -591,7 +620,7 @@ Expected: 全部 PASS。
 Run:
 
 ```powershell
-uv run python experiments/01_mini_gpt/01_inspect_data.py
+.\run.ps1 experiments/01_mini_gpt/01_inspect_data.py
 ```
 
 Expected: 打印 `vocab_size=65`、`train=1003854`、`val=111540`，且 `x/y` 解码后错位一位。
@@ -673,7 +702,7 @@ def test_generate_shape():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-uv run pytest tests/test_bigram.py -v
+.\run.ps1 -m pytest tests/test_bigram.py -v
 ```
 
 Expected: FAIL。
@@ -687,7 +716,7 @@ Expected: FAIL。
 Run:
 
 ```powershell
-uv run pytest tests/test_bigram.py -v
+.\run.ps1 -m pytest tests/test_bigram.py -v
 ```
 
 Expected: PASS。
@@ -731,8 +760,8 @@ def test_checkpoint_roundtrip(tmp_path):
 Run:
 
 ```powershell
-uv run pytest tests/test_trainer.py -v
-uv run pytest -q
+.\run.ps1 -m pytest tests/test_trainer.py -v
+.\run.ps1 -m pytest -q
 ```
 
 Expected: PASS。
@@ -744,7 +773,7 @@ Expected: PASS。
 Run:
 
 ```powershell
-uv run python experiments/01_mini_gpt/train_bigram.py
+.\run.ps1 experiments/01_mini_gpt/train_bigram.py
 ```
 
 Expected:
@@ -830,7 +859,7 @@ def test_sequence_longer_than_block_size_raises():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-uv run pytest tests/test_attention.py -v
+.\run.ps1 -m pytest tests/test_attention.py -v
 ```
 
 Expected: FAIL。
@@ -849,7 +878,7 @@ Expected: FAIL。
 Run:
 
 ```powershell
-uv run pytest tests/test_attention.py -v
+.\run.ps1 -m pytest tests/test_attention.py -v
 ```
 
 Expected: PASS。
@@ -861,7 +890,7 @@ Expected: PASS。
 Run:
 
 ```powershell
-uv run python experiments/01_mini_gpt/02_attention_sandbox.py
+.\run.ps1 experiments/01_mini_gpt/02_attention_sandbox.py
 ```
 
 Expected: 热图下三角有值、上三角为 0；每行和为 1。
@@ -930,7 +959,7 @@ def test_block_preserves_shape_and_causality():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-uv run pytest tests/test_transformer.py -v
+.\run.ps1 -m pytest tests/test_transformer.py -v
 ```
 
 Expected: FAIL。
@@ -960,8 +989,8 @@ Expected: FAIL。
 Run:
 
 ```powershell
-uv run pytest tests/test_transformer.py -v
-uv run pytest -q
+.\run.ps1 -m pytest tests/test_transformer.py -v
+.\run.ps1 -m pytest -q
 ```
 
 Expected: PASS。
@@ -1042,7 +1071,7 @@ def test_param_count_matches_formula_for_tiny_config():
 - [ ] **Step 2：运行测试确认失败**
 
 ```powershell
-uv run pytest tests/test_gpt.py -v
+.\run.ps1 -m pytest tests/test_gpt.py -v
 ```
 
 Expected: FAIL。
@@ -1063,7 +1092,7 @@ Expected: FAIL。
 Run:
 
 ```powershell
-uv run pytest tests/test_gpt.py -v
+.\run.ps1 -m pytest tests/test_gpt.py -v
 ```
 
 Expected: PASS。
@@ -1108,7 +1137,7 @@ train:
 Run:
 
 ```powershell
-uv run python experiments/01_mini_gpt/overfit_one_batch.py
+.\run.ps1 experiments/01_mini_gpt/overfit_one_batch.py
 ```
 
 Expected: loss 从约 4.17 降到接近 0（例如 < 0.1）。如果降不下去，先检查数据右移、mask、loss 展平、学习率，不要继续正式训练。
@@ -1116,7 +1145,7 @@ Expected: loss 从约 4.17 降到接近 0（例如 < 0.1）。如果降不下去
 - [ ] **Step 6：运行正式训练**
 
 ```powershell
-uv run python experiments/01_mini_gpt/train_mini_gpt.py --config configs/mini_gpt.yaml
+.\run.ps1 experiments/01_mini_gpt/train_mini_gpt.py --config configs/mini_gpt.yaml
 ```
 
 Expected:
@@ -1171,7 +1200,7 @@ def test_perplexity_of_uniform_vocab():
 Run:
 
 ```powershell
-uv run pytest tests -q
+.\run.ps1 -m pytest tests -q
 ```
 
 Expected: PASS。
@@ -1247,14 +1276,14 @@ git commit -m "docs: complete phase 1 evaluation and review"
 ### 7.3 每次提交前的命令
 
 ```powershell
-uv run pytest -q
-uv run python experiments/01_mini_gpt/00_env_check.py
+.\run.ps1 -m pytest -q
+.\run.ps1 experiments/01_mini_gpt/00_env_check.py
 ```
 
 涉及数据的改动再加：
 
 ```powershell
-uv run python experiments/01_mini_gpt/01_inspect_data.py
+.\run.ps1 experiments/01_mini_gpt/01_inspect_data.py
 ```
 
 ---
@@ -1294,7 +1323,7 @@ uv run python experiments/01_mini_gpt/01_inspect_data.py
 
 | 模块 | 状态 | 开始日期 | 完成日期 | 提交 | 关键结果 | 备注 |
 |---|---|---|---|---|---|---|
-| M0 环境与骨架 | 待验证 | 2026-11-30 | — | bf18393 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK | 等用户阅读 `device.py` / `seed.py` / `00_env_check.py` / `docs/00_environment.md` 后确认 |
+| M0 环境与骨架 | 待验证 | 2026-11-30 | — | 待本次提交 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；改用 `PYTHONPATH=src`，不安装本地包 | 等用户阅读 `device.py` / `seed.py` / `00_env_check.py` / `docs/00_environment.md` 后确认 |
 | M1 数据与 Tokenizer | 未开始 | | | | | |
 | M2 Bigram 基线 | 未开始 | | | | | |
 | M3 单头自注意力 | 未开始 | | | | | |
@@ -1328,6 +1357,7 @@ uv run python experiments/01_mini_gpt/01_inspect_data.py
 | 2026-11-30 | 初始计划创建 | 用户确认路线 A、原生 Windows 环境、模块化教学库 | Phase 1 按 M0-M6 执行 |
 | 2026-11-30 | 固定 Tiny Shakespeare SHA256 与数据统计 | 保证数据可复现 | M1 下载脚本使用固定校验值 |
 | 2026-11-30 | 计划文件写入仓库 `docs/development-plan.md` | 用户切换到执行模式，要求先落盘计划 | 后续以仓库版本为准；Task 0 不再复制 |
+| 2026-12-01 | 本地项目导入方式改为 `PYTHONPATH=src` | 用户不希望把本地 `gpt-lab` 安装进 `.venv` | 卸载 editable 包；新增 `run.ps1`；pytest 加 `pythonpath=["src"]`；文档命令改为 `.\run.ps1` |
 
 ---
 
