@@ -113,6 +113,8 @@ class CharDataset:
         starts = torch.randint(0, max_start, (batch_size,), generator=generator)
 
         x = torch.stack([data[i : i + block_size] for i in starts])
+        # 注意：y 不是“token id 加 1”，而是“下一个位置的 token”。
+        # 例如 x = "hell"，y = "ello"；id 本身并没有做算术加法。
         y = torch.stack([data[i + 1 : i + block_size + 1] for i in starts])
 
         return x.to(device), y.to(device)
