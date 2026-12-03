@@ -803,6 +803,97 @@ probs = F.softmax(logits / 0.0, dim=-1)
 
 `temperature` 必须 `>= 0`；负数会在 `generate()` 里抛 `ValueError`。
 
+### 6.2 之前说的“选概率最高的”是哪种情况？
+
+前面讨论 loss 时，我们经常用 argmax 来展示“模型最可能预测哪个字符”。但要区分三个阶段：
+
+| 阶段 | 是否“选一个 token” | 用什么 |
+|---|---|---|
+| **训练** | 不选 | 用完整概率分布和 target 算交叉熵 |
+| **生成：greedy** | 选 | `temperature = 0` → argmax |
+| **生成：sampling** | 选 | `temperature > 0` → softmax 后按概率采样 |
+
+所以“softmax 后选概率最高的”只是 **greedy decoding**，不是训练，也不是唯一的生成方式。
+
+#### `z_j` 是什么
+
+在公式里：
+
+```text
+p_j = exp(z_j / T) / Σ_k exp(z_k / T)
+```
+
+- `z` 是模型输出的 logits 向量，长度 `V`；
+- `z_j` 是第 `j` 个候选 token 的 logit；
+- `k` 只是求和时的下标，遍历所有候选 token；
+- Bigram 里：`z_j = W[current_token, j]`；
+- GPT 里：`z_j = lm_head(hidden)[j]`。
+
+例子，V=3，logits 是：
+
+```text
+z = [2.0, 1.0, 0.0]
+z_0 = 2.0   # token 0 的分数
+z_1 = 1.0   # token 1 的分数
+z_2 = 0.0   # token 2 的分数
+```
+
+#### 两种生成策略
+
+**greedy（`T=0`）**：
+
+```text
+直接取 argmax(z) = token 0
+```
+
+每次都选分数最高的那个，确定性输出。
+
+**sampling（`T>0`）**：
+
+```text
+p = softmax(z / T)
+next_token = 从 p 中按概率随机抽一个
+```
+
+- 不一定是最高分；
+- 最高分被抽中的概率最大，但低分也有机会；
+- `T` 控制“敢不敢选低分”。
+
+例如 `z=[2,1,0]`，`T=1`：
+
+```text
+p = [0.665, 0.245, 0.090]
+
+argmax → token 0（永远）
+sampling → 66.5% 选 token 0
+           24.5% 选 token 1
+            9.0% 选 token 2
+```
+
+所以：
+
+- argmax 每次都选 token 0；
+- sampling 大多数时候选 token 0，但偶尔会选 token 1 或 2；
+- `temperature` 不改变排序，token 0 仍然是最高概率，但会改变概率分布和采样结果。
+
+#### 为什么生成不总是 argmax
+
+greedy 虽然稳定，但容易：
+
+- 重复；
+- 单调；
+- 陷入循环；
+- 缺少多样性。
+
+sampling 可以让输出更自然、更多样。实际 LLM 生成常用 temperature、top-k、top-p 等策略来平衡“连贯性”和“多样性”。
+
+当前 Bigram 的 `generate` 支持：
+
+- `temperature = 0`：greedy；
+- `temperature > 0`：sampling。
+
+训练时完全不使用 temperature。
+
 ## 7. Checkpoint
 
 保存内容：
