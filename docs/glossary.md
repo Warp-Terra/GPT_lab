@@ -90,6 +90,38 @@ BPE:             ['Hel', 'lo', ' world', '!']                         → 4 toke
 | `[V, C]` | GPT 的 token embedding 表 | M5 |
 | `[C, V]` | GPT 的 LM Head 权重 | M5，常与 token embedding 绑定 |
 
+### 2.1 logits、概率和预测 token 的区别
+
+这三者经常被混在一起，但它们是不同阶段的东西：
+
+| 名称 | 形状 | 数值特点 | 含义 |
+|---|---|---|---|
+| **logits** | `[B, T, V]` | 任意实数，可正可负，不要求和为 1 | 模型对每个候选 token 的原始打分 |
+| **probabilities** | `[B, T, V]` | 每个位置 0～1，和为 1 | 对 logits 做 softmax 后的概率分布 |
+| **predicted token** | `[B, T]` | 0～V-1 的整数 | 从概率分布里取 argmax 或采样得到的 token |
+
+关系：
+
+```text
+logits --softmax(dim=-1)--> probabilities --argmax/sample--> predicted token
+```
+
+例子：
+
+```text
+logits = [0.0, 1.0, -1.0]
+softmax → [0.245, 0.665, 0.090]
+argmax  → 1（第二个 token）
+```
+
+关键点：
+
+- **logits 不是概率**，可以是负数，也可以大于 1；
+- 训练时 `F.cross_entropy(logits, y)` 直接接收 logits，它内部会做 `log_softmax`；不要先手动 softmax 再传进去；
+- 生成时才需要把 logits 变成概率：`softmax(logits / temperature)`，再采样；
+- Bigram 的 logits 就是 `W[current_token, :]`；
+- GPT 的 logits 是 `lm_head(hidden)` 的输出。
+
 ## 3. 一个具体例子
 
 `inspect_data.py` 打印过：
