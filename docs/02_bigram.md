@@ -747,6 +747,62 @@ text = tokenizer.decode(out[0].tolist())
 - `temperature=1`：按概率采样，更多样但更乱；
 - bigram 只能看当前字符，所以生成的是字符级“乱码”，但字符、空格、标点都应合法。
 
+### 6.1 temperature 是什么
+
+`temperature` 不是 PyTorch 的模型层，也不是训练参数。它只是生成时对 logits 做的一个缩放：
+
+```python
+if temperature == 0:
+    next_id = logits.argmax(dim=-1, keepdim=True)
+else:
+    probs = F.softmax(logits / temperature, dim=-1)
+    next_id = torch.multinomial(probs, num_samples=1)
+```
+
+PyTorch 提供的是 `softmax`、`multinomial`、`argmax`；`logits / temperature` 和 `temperature == 0` 的分支是我们自己写的。
+
+#### 作用：让分布更尖或更平
+
+假设 logits 是：
+
+```text
+[2.0, 1.0, 0.0]
+```
+
+不同 temperature 下的概率：
+
+| temperature | 概率分布 | 效果 |
+|---|---|---|
+| `T → 0` | `[1.000, 0.000, 0.000]` | 几乎总是选最高分（greedy） |
+| `T = 0.5` | `[0.867, 0.117, 0.016]` | 更尖锐、更确定、更少多样性 |
+| `T = 1.0` | `[0.665, 0.245, 0.090]` | 原始分布 |
+| `T = 2.0` | `[0.506, 0.307, 0.186]` | 更平坦、更随机、更多样 |
+| `T → ∞` | `[0.333, 0.333, 0.333]` | 接近均匀分布 |
+
+- `T < 1`：放大 logits 差异，概率更集中；
+- `T = 1`：不改变分布；
+- `T > 1`：缩小 logits 差异，概率更平均；
+- `T = 0`：数学上是 argmax；代码里单独分支，避免除以 0。
+
+#### 它不改变什么
+
+- 不改变模型权重；
+- 不改变 logits 的大小顺序（argmax 不变）；
+- 不参与训练；训练时交叉熵直接使用原始 logits，不使用 temperature；
+- 它只影响生成时“如何从概率分布里选下一个 token”。
+
+#### 为什么代码里要单独处理 `T = 0`
+
+如果直接写：
+
+```python
+probs = F.softmax(logits / 0.0, dim=-1)
+```
+
+会得到 `inf` 或 `NaN`。所以我们在 `temperature == 0` 时直接走 `argmax` 分支。
+
+`temperature` 必须 `>= 0`；负数会在 `generate()` 里抛 `ValueError`。
+
 ## 7. Checkpoint
 
 保存内容：
