@@ -405,11 +405,11 @@ GPT_lab 不仅是代码集合，也是一个可复现的实验记录库。
 
 ## 9. 当前项目状态
 
-Phase 1 进行中：M0（环境与骨架）、M1（数据与 Character-level Tokenizer）、M2（Bigram 基线）已完成；下一步 M3（单头因果自注意力）。
+Phase 1 进行中：M0（环境与骨架）、M1（数据与 Character-level Tokenizer）、M2（Bigram 基线）已完成；M3（单头因果自注意力）已实现，等待确认。
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| Phase 1 | Mini-GPT | 进行中（M0、M1、M2 完成） |
+| Phase 1 | Mini-GPT | 进行中（M0-M2 完成；M3 待验证） |
 | Phase 2 | GPT-2 | 规划中 |
 | Phase 3 | LLM Fine-tuning | 规划中 |
 | Phase 4 | Vision Transformer | 规划中 |

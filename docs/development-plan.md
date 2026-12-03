@@ -883,7 +883,7 @@ Run:
 
 Expected: PASS。
 
-- [ ] **Step 4：实现并运行 `02_attention_sandbox.py`**
+- [ ] **Step 4：实现并运行 `attention_sandbox.py`**
 
 用一个小序列（例如 8 个 token）打印注意力矩阵，保存热图到 `logs/01_mini_gpt/attention.png`，并在注释中说明每一行代表“当前 token 能看到哪些过去 token”。
 
@@ -1326,12 +1326,12 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | M0 环境与骨架 | 已完成 | 2026-11-30 | 2026-12-01 | bf18393, a1a383b, 5123319 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；根目录包 + 根目录入口，不安装本地包 | 用户已阅读并确认 |
 | M1 数据与 Tokenizer | 已完成 | 2026-12-01 | 2026-12-01 | 971c08f | Tiny Shakespeare 1,115,394 字符；vocab 65；train 1,003,854；val 111,540；22 tests passed；`inspect_data.py` OK | 用户已确认；后续补充了 encode/decode、词表内容、train/val 区别、自监督 next-token 的文档说明 |
 | M2 Bigram 基线 | 已完成 | 2026-12-01 | 2026-12-03 | 089fcfa, 305ad56 | 2000 steps，26.72 秒；train 2.9147 / val 2.9263；checkpoint 可加载并生成 | 初始 4.73 因随机初始化；最终 2.93 未完全收敛；训练调参不作为当前学习重点 |
-| M3 单头自注意力 | 未开始 | | | | | |
+| M3 单头自注意力 | 待验证 | 2026-12-03 | — | 32848bf | 单头 causal attention 实现；6 个 attention 测试；总计 41 tests passed；热图 `logs/01_mini_gpt/attention.png` | 等用户阅读 `attention.py` / `test_attention.py` / `attention_sandbox.py` / `docs/03_attention.md` 后确认 |
 | M4 Transformer Block | 未开始 | | | | | |
 | M5 Mini-GPT 训练 | 未开始 | | | | | |
 | M6 评估与复盘 | 未开始 | | | | | |
 
-**当前下一步：** M2 已完成：2000 步训练跑通，train/val loss 为 2.9147 / 2.9263，checkpoint 可加载生成。学习重点保持“架构优先”。下一步进入 **M3：单头因果自注意力**。
+**当前下一步：** M3 实现完成，状态为“待验证”。请用户阅读 `gpt_lab/models/attention.py`、`tests/test_attention.py`、`attention_sandbox.py` 和 `docs/03_attention.md`，确认理解后再进入 **M4：多头注意力 + FFN + Transformer Block**。
 
 ---
 
@@ -1361,6 +1361,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | 2026-12-01 | M2 代码与单元测试完成，正式训练暂缓 | 用户要求先只做代码测试，确认后再训练 | 提交 `089fcfa`；训练完成后再补 `RESULTS.md` 和 M2 状态 |
 | 2026-12-03 | 学习范围调整为“架构优先，训练后置” | 用户训练基础不足，当前重点是 Transformer 架构 | 新增 `docs/learning-path.md`；训练只做最小 smoke test；优化器/反向传播/超参数等暂缓 |
 | 2026-12-03 | M2 正式训练完成 | 用户要求走完流程，但学习重点仍在架构 | 2000 步，26.72 秒，train 2.9147 / val 2.9263；checkpoint 可加载；训练调参暂缓 |
+| 2026-12-03 | M3 单头 causal attention 实现完成 | 架构优先学习路径 | 6 个 attention 测试；41 total tests；热图生成；等待用户确认后进入 M4 |
 
 ---
 
@@ -1368,13 +1369,14 @@ git commit -m "docs: complete phase 1 evaluation and review"
 
 - M0、M1、M2 已完成。
 - M2 正式训练已完成：2000 步，训练 26.72 秒，train loss 2.9147，val loss 2.9263，checkpoint 可加载生成。
+- M3 单头 causal attention 已实现：6 个 attention 测试，41 total tests passed，热图已生成；状态为“待验证”。
 - 学习范围已调整为 **架构优先，训练后置**，详见 `docs/learning-path.md`。
 - 当前重点：Transformer 架构（attention、mask、FFN、残差、LayerNorm、位置编码、Mini-GPT）。
 
 下一步：
 
-1. 进入 **M3：单头因果自注意力**：Q/K/V、scaled dot-product、causal mask、形状测试、因果性测试。
-2. 训练细节（优化器、学习率、反向传播理论、超参数）暂缓，后续单独开 training track。
-3. M3 先用玩具张量和单元测试理解结构，不急于做大规模训练。
+1. 用户阅读 `gpt_lab/models/attention.py`、`tests/test_attention.py`、`attention_sandbox.py`、`docs/03_attention.md`。
+2. 确认后进入 **M4：多头 attention + FFN + 残差 + LayerNorm + Transformer Block**。
+3. 训练细节（优化器、学习率、反向传播理论、超参数）暂缓，后续单独开 training track。
 
 > 执行方式：**Native（当前会话逐模块实现）**。这是学习型项目，需要频繁解释代码、回答“为什么”、根据你的理解调整节奏。
