@@ -16,7 +16,7 @@
 
 ## M2：Bigram 基线
 
-**状态：代码与单元测试完成；正式训练尚未运行，等待用户确认。**
+**状态：正式训练已完成（2000 步）；checkpoint 可独立加载并生成。**
 
 ### 计划配置
 
@@ -34,20 +34,37 @@
 | grad_clip | 1.0 |
 | seed | 1337 |
 
-### 实际结果（训练后填写）
+### 实际结果
 
 | 指标 | 值 |
 |---|---|
-| 初始 train loss | 待运行 |
-| 初始 val loss | 待运行 |
-| 最终 train loss | 待运行 |
-| 最终 val loss | 待运行 |
-| 训练耗时 | 待运行 |
-| GPU 显存峰值 | 待运行 |
+| 初始 train loss（step 0） | 4.7271 |
+| 初始 val loss（step 0） | 4.7236 |
+| 最终 train loss（step 2000） | 2.9147 |
+| 最终 val loss（step 2000） | 2.9263 |
+| 训练耗时 | 26.72 秒 |
+| GPU 显存峰值 | 未单独记录（模型仅 4,225 参数，占用很小） |
 | checkpoint | `checkpoints/mini_gpt/bigram.pt` |
+| 日志 | `logs/01_mini_gpt/bigram_log.csv` |
+| loss 曲线 | `logs/01_mini_gpt/bigram_loss.png` |
 
-### 生成样例（训练后填写）
+备注：
+
+- 初始 loss 是 4.727，而不是理论上的 `ln(65) ≈ 4.174`。原因是 `nn.Embedding` 默认随机初始化，初始 logits 不是接近 0；如果零初始化，初始 loss 才会接近均匀分布。
+- 最终 val loss 2.926 明显低于初始值，但高于预期的 2.4～2.6，可能还没有完全收敛。当前学习重点是 Transformer 架构，训练调参暂不展开。
+- checkpoint 已独立加载验证：用保存的 `vocab_chars` 重建 tokenizer 后，可以正常生成。
+
+### 生成样例
 
 ```text
-待运行
+ROMEO:Cllg?ORkRO:
+wcowf,ST;OLOL, btKEba!POFobobeAUGe.aSGJO-3 my:C?YIUauss:LVXEthaiNusqhath$.tSacedXENDoates w3crd RWk,f'sta--mzotom:
+Yow&$FMOUf isth bHED!$WhKI!
+WARCeg ireeYERINmin lxtiHetidrov Es, atenWk p.
+Gor.
+Swabo!
+elIlind meal.
+-huD3SPSchiry:CUEORMaisspllw y. w'sBoUSIknBoTotYelgCIEJMk:CIll,SPliltSPk
 ```
+
+这是字符级 bigram 的典型输出：字符、空格、标点都合法，但没有连贯语义。
