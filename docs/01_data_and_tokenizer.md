@@ -158,7 +158,7 @@ y = data[i + 1 : i + block_size + 1]
 | `x` | `[B, T]` | `torch.long` | 当前字符 |
 | `y` | `[B, T]` | `torch.long` | 下一个字符 |
 
-其中 `B = batch_size`，`T = block_size`，`N` 是该 split 的字符数。
+其中 `B = batch_size`，`T = block_size`，`N` 是该 split 的字符数。`B/T/V/C` 的统一定义见 [`docs/glossary.md`](glossary.md)。
 
 ### 5.1 CharDataset 不是 PyTorch 的 Dataset 类
 

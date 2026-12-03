@@ -59,6 +59,8 @@ logits = self.token_embedding(idx)  # [B, T, V]
 | 后续 | 没有 | attention + FFN + LM Head |
 | 上下文 | 1 个字符 | `T` 个字符 |
 
+`B`、`T`、`V`、`C` 的统一定义见 [`docs/glossary.md`](glossary.md)。
+
 ## 4. Loss
 
 训练目标仍然是 next-token prediction：
