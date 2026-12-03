@@ -20,6 +20,26 @@ V = 每个位置有几个候选 token
 C = 每个 token 用多长的向量表示
 ```
 
+### 1.1 初始化参数 vs 运行时维度
+
+| 名称 | 在哪里出现 | 含义 | 本项目的值 |
+|---|---|---|---|
+| `vocab_size` | 模型 `__init__` | **V**，词表大小，由 tokenizer 决定 | 65 |
+| `block_size` | 模型 `__init__` | **最大 T**，允许的上下文长度 | 128 |
+| `batch_size` | `TrainConfig` / `get_batch` | **B**，运行时一次取几条序列 | 64 |
+| `T` | `get_batch` / `forward` | 实际序列长度，必须 ≤ `block_size` | 训练时等于 `block_size` |
+
+例子：
+
+```python
+model = BigramLanguageModel(vocab_size=65, block_size=128)
+model.token_embedding.weight.shape  # [65, 65]
+```
+
+- `vocab_size=65` 决定表的形状和输出 logits 的最后一维；
+- `block_size=128` 在 Bigram 里不改变表的大小，只用于 `generate` 裁剪输入；
+- 在 GPT 里，`block_size` 会决定 positional embedding 表的形状 `[block_size, n_embd]`，也会限制 attention 的最大长度。
+
 ## 2. 常见形状
 
 | 形状 | 含义 | 出现在哪里 |

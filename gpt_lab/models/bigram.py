@@ -24,6 +24,9 @@ import torch.nn.functional as F
 class BigramLanguageModel(nn.Module):
     def __init__(self, vocab_size: int, block_size: int) -> None:
         super().__init__()
+        # vocab_size 就是 V：词表大小，等于输入类别数、输出类别数、表的行/列数。
+        # block_size 是允许的最大序列长度 T_max；Bigram 不使用上下文，
+        # 这里保留它只是为了让接口和后面的 GPT 保持一致。
         self.vocab_size = vocab_size
         self.block_size = block_size
 
