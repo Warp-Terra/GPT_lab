@@ -1325,7 +1325,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 |---|---|---|---|---|---|---|
 | M0 环境与骨架 | 已完成 | 2026-11-30 | 2026-12-01 | bf18393, a1a383b, 5123319 | Python 3.12.10；torch 2.15.0+cu132；CUDA True；RTX 3060 12GB；4 tests passed；env check OK；根目录包 + 根目录入口，不安装本地包 | 用户已阅读并确认 |
 | M1 数据与 Tokenizer | 已完成 | 2026-12-01 | 2026-12-01 | 971c08f | Tiny Shakespeare 1,115,394 字符；vocab 65；train 1,003,854；val 111,540；22 tests passed；`inspect_data.py` OK | 用户已确认；后续补充了 encode/decode、词表内容、train/val 区别、自监督 next-token 的文档说明 |
-| M2 Bigram 基线 | 已完成 | 2026-12-01 | 2026-12-03 | 089fcfa | 2000 steps，26.72 秒；train 2.9147 / val 2.9263；checkpoint 可加载并生成 | 初始 4.73 因随机初始化；最终 2.93 未完全收敛；训练调参不作为当前学习重点 |
+| M2 Bigram 基线 | 已完成 | 2026-12-01 | 2026-12-03 | 089fcfa, 305ad56 | 2000 steps，26.72 秒；train 2.9147 / val 2.9263；checkpoint 可加载并生成 | 初始 4.73 因随机初始化；最终 2.93 未完全收敛；训练调参不作为当前学习重点 |
 | M3 单头自注意力 | 未开始 | | | | | |
 | M4 Transformer Block | 未开始 | | | | | |
 | M5 Mini-GPT 训练 | 未开始 | | | | | |
