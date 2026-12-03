@@ -286,6 +286,96 @@ loss = F.cross_entropy(logits.view(-1, V), targets.view(-1))
 ln(65) ≈ 4.174
 ```
 
+### 4.1 一次前向算完 B×T 个位置
+
+训练时不是“先推理第 1 个 token，算 loss；再推理第 2 个，算 loss……”。
+
+Bigram 的前向是一次向量化查表：
+
+```text
+x: [B, T]  →  embedding 查表  →  logits: [B, T, V]
+```
+
+- `B × T` 个位置**同时**得到 logits；
+- 每个位置都输出 V 个分数；
+- 没有 `for t in range(T)` 的循环。
+
+然后一次交叉熵把所有位置的平均 loss 算出来：
+
+```python
+loss = F.cross_entropy(
+    logits.view(-1, V),   # [B*T, V]
+    targets.view(-1),     # [B*T]
+)
+```
+
+`F.cross_entropy` 默认 `reduction="mean"`，所以：
+
+```text
+loss = (1 / (B*T)) * Σ loss_t
+```
+
+也就是说，**T 个位置全部算完，得到一个标量 loss**，而不是每个 token 单独 backward 一次。
+
+### 4.2 一次反向传播更新整张表
+
+```python
+optimizer.zero_grad()   # 清掉上一步残留的梯度
+loss.backward()         # 一次 backward，算出 dL/dW
+optimizer.step()        # 更新 W
+```
+
+`loss.backward()` 会沿着计算图：
+
+```text
+cross_entropy → logits → embedding 查表 → W
+```
+
+自动计算 `dL/dW`。
+
+对于 `[V, V]` 的表：
+
+- 只有当前 batch 中**出现过的当前 token** 对应的行，才有非零梯度；
+- 如果同一个 token 在 `x` 里出现多次，它的梯度会累加；
+- 没有出现的行，这一步基本不变（AdamW 的 weight decay 可能带来轻微变化）。
+
+概念上，参数更新方向是“沿着负梯度”：
+
+```text
+W ← W - learning_rate * grad
+```
+
+但我们的优化器是 **AdamW**，实际更新不是直接减去原始梯度，而是：
+
+- 使用一阶动量（梯度的滑动平均）；
+- 使用二阶动量（梯度平方的滑动平均）；
+- 对每个参数做自适应缩放；
+- 额外做 decoupled weight decay。
+
+所以准确说法是：
+
+> 参数沿着降低 loss 的方向更新，但具体步长和方向由 AdamW 计算，不是简单的 `W -= lr * grad`。
+
+### 4.3 为什么不是每个 token 单独 backward
+
+数学上，逐个位置算 loss 再求平均，和一次性算平均 loss 是等价的。
+
+但工程上：
+
+- 一次性向量化计算更快，能充分利用 GPU；
+- 只有一个标量 loss，一次 `backward()` 就够；
+- 梯度会正确累加到共享的 embedding 行上。
+
+生成（inference）才是一个一个 token 串行：
+
+```text
+生成第 1 个 token → 拼到输入 → 生成第 2 个 → ...
+```
+
+训练时我们有完整的 `x` 和 `y`，所以所有位置可以并行算。
+
+GPT 也是一样：整段 `x` 一次性送进 Transformer，所有位置并行输出 logits，一次交叉熵、一次 backward；causal mask 保证每个位置只能看前面的 token。
+
 ## 5. 训练循环
 
 ```python
