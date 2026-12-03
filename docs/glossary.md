@@ -40,6 +40,44 @@ model.token_embedding.weight.shape  # [65, 65]
 - `block_size=128` 在 Bigram 里不改变表的大小，只用于 `generate` 裁剪输入；
 - 在 GPT 里，`block_size` 会决定 positional embedding 表的形状 `[block_size, n_embd]`，也会限制 attention 的最大长度。
 
+### 1.2 T 的单位由 tokenizer 决定
+
+`T` 不是固定的“字符数”或“单词数”，而是 **token 数**。tokenizer 变了，`T` 的实际含义就变了。
+
+| Tokenizer | 1 个 token 是什么 | `T=128` 大约覆盖多少文本 | `V` 的例子 |
+|---|---|---|---|
+| Character-level | 一个字符（字母、标点、空格、换行） | 128 个字符 | 65 |
+| Word-level | 一个英文单词 | 128 个单词 | 几万 |
+| BPE | 一个子词片段 | 128 个子词 token | 几万到十几万 |
+
+同一段文本：
+
+```text
+"Hello world!"
+```
+
+不同 tokenizer 会得到不同的 token 数：
+
+```text
+Character-level: ['H','e','l','l','o',' ','w','o','r','l','d','!']  → 12 tokens
+Word-level:      ['Hello', 'world', '!']                              → 3 tokens
+BPE:             ['Hel', 'lo', ' world', '!']                         → 4 tokens（示例）
+```
+
+所以：
+
+- `B` 始终是“多少条独立序列”；
+- `T` 始终是“每条序列多少个 token”；
+- 但 `T=128` 对字符级是 128 个字符，对词级是 128 个单词；
+- `V` 也会随 tokenizer 改变，模型表和输出维度都要跟着变；
+- checkpoint 必须和 tokenizer 的词表匹配，否则 id 映射会错。
+
+#### 单词被截断
+
+- **字符级**：窗口可以切在单词中间，完全没问题。模型学的是“下一个字符”。
+- **词级**：窗口边界落在单词之间；一个单词就是一个 token，不会被切成两半。未登录词需要 `<unk>` 或 BPE。
+- **BPE**：窗口边界落在子词 token 之间；一个单词可能被拆成多个 token，但每个 token 都是完整单元。
+
 ## 2. 常见形状
 
 | 形状 | 含义 | 出现在哪里 |
