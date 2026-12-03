@@ -61,6 +61,61 @@ logits = self.token_embedding(idx)  # [B, T, V]
 
 `B`、`T`、`V`、`C` 的统一定义见 [`docs/glossary.md`](glossary.md)。
 
+### 3.1 网络结构图
+
+```text
+idx: [B, T]  (int64 token id)
+        │
+        ▼
+nn.Embedding(V, V)          # 可学习矩阵 W，形状 [V, V]
+        │                    # 第 i 行 W[i, :] = 当前 token 是 i 时，下一个 token 的 logits
+        ▼
+logits: [B, T, V]
+        │
+        ├─ 训练：F.cross_entropy(logits.view(-1, V), y.view(-1))
+        └─ 生成：取最后一个位置 logits[:, -1, :] → softmax / temperature → 采样
+```
+
+### 3.2 等价于一个单层线性层
+
+从数学上看，它等价于：
+
+```text
+one_hot(idx) [B, T, V]  @  W [V, V]  →  logits [B, T, V]
+```
+
+- `nn.Embedding` 实际做的是查表，不是真的做矩阵乘法；
+- 但它和“one-hot 输入 + 无 bias 的线性层”是等价的；
+- 没有激活函数，没有 LayerNorm，没有 dropout，没有残差。
+
+所以它是最简单的神经语言模型：**输入一个 token，查表得到下一个 token 的分数**。
+
+### 3.3 参数矩阵的行和列
+
+设 `W` 是 `[V, V]` 的矩阵：
+
+- `W[i, j]`：当前 token 是 `i` 时，下一个 token 是 `j` 的 logit；
+- 第 `i` 行：给定当前 token `i`，下一个 token 的完整分布（未归一化）；
+- 第 `j` 列：token `j` 作为“下一个 token”的受欢迎程度。
+
+这个矩阵**不是对称的**：
+
+```text
+W['q', 'u'] 很高   # q 后面经常是 u
+W['u', 'q'] 不一定高
+```
+
+训练时，只有当前 token 对应的行会被更新。因此：
+
+- 高频字符的行会被充分训练；
+- 罕见字符的行更新次数少，学得差。
+
+### 3.4 block_size 在 Bigram 里做什么
+
+Bigram 不使用上下文，所以 `block_size` 不参与计算。
+
+它只在 `generate` 里用于裁剪输入长度，保持和后面 GPT 的接口一致。真正的上下文建模要等到 M3 的 causal self-attention。
+
 ## 4. Loss
 
 训练目标仍然是 next-token prediction：
