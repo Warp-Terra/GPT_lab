@@ -653,6 +653,57 @@ c 行: 不变
 
 实际代码用的是 AdamW，不会直接减去原始梯度；但方向仍然是“沿着负梯度走”。这个例子展示的是梯度的来源和汇总方式。
 
+### 4.7 反向传播是 PyTorch 自动完成的
+
+实际代码只需要：
+
+```python
+logits, loss = model(x, y)   # 前向 + loss
+optimizer.zero_grad()        # 清空旧梯度
+loss.backward()              # autograd 自动算所有梯度
+optimizer.step()             # 用梯度更新参数
+```
+
+`loss.backward()` 内部会：
+
+1. 沿着前向时记录的计算图反向遍历；
+2. 对每个可训练参数计算 `∂loss/∂param`；
+3. 把结果累加到 `param.grad`。
+
+所以：
+
+- 你**不需要**手写 `p - one_hot(target)`；
+- 你**不需要**手写 embedding 行的梯度累加；
+- 你**不需要**手写 softmax 的导数；
+- 这些都由 PyTorch autograd 完成。
+
+#### 你仍然需要设计/检查什么
+
+自动微分只负责“算导数”，不负责“你的模型和训练逻辑是否正确”。你仍然要设计：
+
+- 前向传播：查表、attention、mask、LayerNorm、LM Head；
+- loss：交叉熵、reduction（mean/sum）、ignore_index；
+- 标签：`x/y` 的右移关系；
+- causal mask：方向、形状、`-inf` 的位置；
+- 训练循环：`zero_grad → backward → clip → step` 的顺序；
+- `model.train()` / `model.eval()`；
+- 推理时 `torch.no_grad()`；
+- 优化器和学习率。
+
+#### autograd 不会帮你发现语义错误
+
+如果 causal mask 写反了，autograd 仍然会正常算出梯度，但模型会偷看未来，loss 会异常低；如果 `y` 没有右移，autograd 也会正常训练，但模型学的是“复制当前 token”。
+
+所以：
+
+- 手算梯度是为了**理解 `W.grad` 里到底是什么**；
+- 不是为了在代码里手写反向传播；
+- 理解之后，调试“loss 不降”“梯度为 0”“某行不更新”会容易很多。
+
+#### 什么时候需要自己写反向
+
+只有在你实现自定义算子、需要非标准梯度，或者想用 `torch.autograd.Function` 优化时，才需要手写 backward。Phase 1 的 Bigram、attention、Transformer 都使用 PyTorch 原生可微算子，不需要自定义 backward。
+
 ## 5. 训练循环
 
 ```python
