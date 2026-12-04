@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12、PyTorch 2.15.0（CUDA 13.2）、uv、pytest、matplotlib、PyYAML；原生 Windows 11 + RTX 3060 12GB。
 
-**Spec:** `README`（项目目标与技术路线）+ 本文件 §2“设计基线”（2026-11-30 经用户确认）。
+**Spec:** `README.md`（项目目标与技术路线）+ 本文件 §2“设计基线”（2026-11-30 经用户确认）。
 
 ---
 
@@ -33,7 +33,7 @@
 ### 0.3 更新规则（每个模块完成后必须做）
 
 1. 更新本文档 §9“进度跟踪”：状态、开始/完成日期、提交号、关键结果。
-2. 更新 `README` 的“当前项目状态”表。
+2. 更新 `README.md` 的“当前项目状态”表。
 3. 更新对应模块文档中的“实际观察 / 踩坑记录”。
 4. 把实验配置、loss、生成样例、耗时、显存写入
    `experiments/01_mini_gpt/RESULTS.md`。
@@ -210,11 +210,11 @@ M0 环境与骨架
 
 ## 5. 目标文件结构
 
-Phase 1 完成后的仓库结构（`README` 暂不改名，保留原内容）：
+Phase 1 完成后的仓库结构（`README.md` 是项目总览 + 当前状态表）：
 
 ```text
 GPT_lab/
-├── README                          # 项目总览 + 当前状态表
+├── README.md                          # 项目总览 + 当前状态表
 ├── pyproject.toml                  # 项目元数据、依赖说明、pytest 配置
 ├── .python-version                 # 3.12
 ├── .gitignore
@@ -306,7 +306,7 @@ GPT_lab/
 - Create: `data/datasets.md`（先写来源和计划，M1 补统计）
 - Create: `docs/00_environment.md`
 - Existing: `docs/development-plan.md`（已在计划阶段创建；Task 0 只需确认并提交）
-- Modify: 无（`README` 暂不改名、不改内容）
+- Modify: 无（`README.md` 在 2026-12-04 仅重命名为 `.md` 扩展名，内容保留）
 
 **Interfaces:**
 - Consumes: 无
@@ -1182,7 +1182,7 @@ git commit -m "feat(model): assemble and train mini-gpt"
 **Files:**
 - Create: `evaluate.py`
 - Create: `docs/07_phase1_review.md`
-- Modify: `experiments/01_mini_gpt/RESULTS.md`, `docs/06_experiment_report.md`, `README`（状态表）, `docs/development-plan.md`（进度表）
+- Modify: `experiments/01_mini_gpt/RESULTS.md`, `docs/06_experiment_report.md`, `README.md`（状态表）, `docs/development-plan.md`（进度表）
 
 **Interfaces:**
 - Consumes: 所有前序模块与 checkpoint
@@ -1233,9 +1233,9 @@ Expected: PASS。
 4. 如果进入 Phase 2（GPT-2），哪些设计需要改变？（BPE、层数、宽度、初始化、学习率调度、数据规模）
 5. 下一阶段最想验证的三个问题。
 
-- [ ] **Step 5：更新 README 和计划进度**
+- [ ] **Step 5：更新 README.md 和计划进度**
 
-把 `README` 的 Phase 1 状态改为实际状态；把本计划 §9 的 M0-M6 状态、日期、提交号、关键结果填完整。
+把 `README.md` 的 Phase 1 状态改为实际状态；把本计划 §9 的 M0-M6 状态、日期、提交号、关键结果填完整。
 
 - [ ] **Step 6：提交**
 
@@ -1250,7 +1250,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 - 如果 val loss 远高于 train loss，你会先检查什么？
 - Phase 2 的 GPT-2 与 Phase 1 的 Mini-GPT，架构上最关键的三个差异是什么？
 
-**DoD：** 对比表完成；复盘文档完成；README/计划更新；提交存在。
+**DoD：** 对比表完成；复盘文档完成；README.md/计划更新；提交存在。
 
 ---
 
@@ -1311,7 +1311,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 - 训练耗时、GPU 显存峰值；
 - 结论与下一步。
 
-### 8.3 README 状态表
+### 8.3 README.md 状态表
 
 每个模块完成后更新 Phase 1 状态；Phase 1 全部完成后，把“当前首要任务”改为 Phase 2 的入口任务。
 
@@ -1346,7 +1346,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | loss 为 NaN | 训练几步后爆炸 | 降低学习率；检查 mask 的 `-inf`、softmax 维度、数据 id 范围、梯度裁剪 |
 | 过拟合/欠拟合 | train/val 差距大或都高 | 调整 dropout、模型规模、训练步数；先确认数据管道正确 |
 | 范围蔓延 | 想提前加 BPE/AMP/TensorBoard | 记住 Phase 1 只做字符级 Mini-GPT；新想法写入 Phase 2 待办，不插入当前计划 |
-| 计划与代码脱节 | 文档描述和实现不一致 | 每个 Task 结束时按 §0.3 更新计划、README、模块文档、RESULTS |
+| 计划与代码脱节 | 文档描述和实现不一致 | 每个 Task 结束时按 §0.3 更新计划、README.md、模块文档、RESULTS |
 
 ---
 
@@ -1362,6 +1362,7 @@ git commit -m "docs: complete phase 1 evaluation and review"
 | 2026-12-03 | 学习范围调整为“架构优先，训练后置” | 用户训练基础不足，当前重点是 Transformer 架构 | 新增 `docs/learning-path.md`；训练只做最小 smoke test；优化器/反向传播/超参数等暂缓 |
 | 2026-12-03 | M2 正式训练完成 | 用户要求走完流程，但学习重点仍在架构 | 2000 步，26.72 秒，train 2.9147 / val 2.9263；checkpoint 可加载；训练调参暂缓 |
 | 2026-12-03 | M3 单头 causal attention 实现完成 | 架构优先学习路径 | 6 个 attention 测试；41 total tests；热图生成；等待用户确认后进入 M4 |
+| 2026-12-04 | `README` 重命名为 `README.md` | 原文件名没有 `.md`，GitHub 不按 Markdown 渲染 | 文件内容不变；GitHub 可正常渲染标题、表格、代码块 |
 
 ---
 
