@@ -26,9 +26,8 @@
 ### 0.2 文档放在哪里
 
 - **正式版本（唯一以它为准）：`docs/development-plan.md`**，已于 2026-11-30 创建到仓库。
-- OpenCode 初始存档：
-  `C:\Users\xuany\.opencode\plan\2026-11-30-gpt-lab-phase1-development-plan.md`
-- 后续所有更新都直接修改仓库内的 `docs/development-plan.md`；OpenCode 副本仅作初始存档，不再同步。
+- 初始版本曾在 OpenCode plan 目录中创建；现在不再需要那个副本。
+- 后续所有更新都直接修改仓库内的 `docs/development-plan.md`。
 
 ### 0.3 更新规则（每个模块完成后必须做）
 

@@ -17,7 +17,7 @@
 
 ## 2. 安装步骤
 
-在项目根目录 `D:\xuanyi\work\develop\GPT_lab` 执行：
+在项目根目录（包含 `pyproject.toml` 的目录）执行：
 
 ```powershell
 uv venv --python 3.12
